@@ -4,6 +4,14 @@
 
 ## 安装与启用
 
+### 一键配置
+
+将 `Setup-TimeTracker.cmd`、`Setup-TimeTracker.ps1` 和 `aw-timetracker-sync.exe` 放在同一目录，双击 `Setup-TimeTracker.cmd`。脚本查找 ActivityWatch 安装目录，安装插件并追加自启动项。已有配置需要更新时，按提示从托盘退出 ActivityWatch。脚本会为改动的文件留一份备份，然后启动 ActivityWatch 并打开同步设置。
+
+在设置窗口填写 WebDAV 地址、账号和应用密码，点击「保存并同步」。凭据由 Windows DPAPI 在本机保存。可通过 `-ActivityWatchDirectory` 和 `-ConfigPath` 指定非标准路径。
+
+### 手动安装
+
 1. 在仓库根目录运行以下命令。构建使用 Windows 附带的编译器。
 
    ```powershell

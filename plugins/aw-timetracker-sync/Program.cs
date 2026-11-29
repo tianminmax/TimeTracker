@@ -18,7 +18,9 @@ namespace TimeTrackerSync
         {
             if (args.Contains("--testing")) return;
             using (var mutex = new Mutex(false, @"Local\aw-timetracker-sync"))
+            using (var configure = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\aw-timetracker-sync-settings"))
             {
+                if (args.Contains("--configure")) configure.Set();
                 bool acquired;
                 try { acquired = mutex.WaitOne(0); }
                 catch (AbandonedMutexException) { acquired = true; }
@@ -27,7 +29,7 @@ namespace TimeTrackerSync
                 {
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    using (var context = new SyncTray()) Application.Run(context);
+                    using (var context = new SyncTray(configure)) Application.Run(context);
                 }
                 finally { mutex.ReleaseMutex(); }
             }
@@ -80,14 +82,16 @@ namespace TimeTrackerSync
         readonly LocalState state = new LocalState();
         readonly NotifyIcon tray;
         readonly TimerControl timer;
+        readonly TimerControl configurationTimer;
         readonly Control dispatcher = new Control();
         readonly ToolStripMenuItem sync;
         readonly ToolStripMenuItem status;
         Settings settings;
         bool busy;
         bool queued;
+        bool configuring;
 
-        internal SyncTray()
+        internal SyncTray(EventWaitHandle configure)
         {
             // Create a UI-thread handle even while the settings dialog is closed.
             var handle = dispatcher.Handle;
@@ -104,6 +108,11 @@ namespace TimeTrackerSync
             tray.DoubleClick += (sender, args) => Configure();
             timer = new TimerControl { Interval = 30 * 60 * 1000 };
             timer.Tick += (sender, args) => Run(false);
+            configurationTimer = new TimerControl { Interval = 250 };
+            configurationTimer.Tick += (sender, args) => {
+                if (configure.WaitOne(0)) Configure();
+            };
+            configurationTimer.Start();
             dispatcher.BeginInvoke(new Action(() => {
                 try
                 {
@@ -119,14 +128,20 @@ namespace TimeTrackerSync
 
         void Configure()
         {
-            using (var dialog = new SettingsDialog(settings ?? new Settings {
-                Api = "http://127.0.0.1:5600", Address = "https://dav.jianguoyun.com/dav/"
-            }, state))
+            if (configuring) return;
+            configuring = true;
+            try
             {
-                if (dialog.ShowDialog() != DialogResult.OK) return;
-                settings = dialog.Value;
-                Run(true);
+                using (var dialog = new SettingsDialog(settings ?? new Settings {
+                    Api = "http://127.0.0.1:5600", Address = "https://dav.jianguoyun.com/dav/"
+                }, state))
+                {
+                    if (dialog.ShowDialog() != DialogResult.OK) return;
+                    settings = dialog.Value;
+                    Run(true);
+                }
             }
+            finally { configuring = false; }
         }
 
         void Run(bool manual)
@@ -191,6 +206,7 @@ namespace TimeTrackerSync
             if (disposing)
             {
                 timer.Dispose();
+                configurationTimer.Dispose();
                 tray.ContextMenuStrip.Dispose();
                 tray.Dispose();
                 dispatcher.Dispose();
