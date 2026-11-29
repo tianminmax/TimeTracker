@@ -1,4 +1,4 @@
-# TimeTracker-Core
+# TimeTracker
 
 TimeTracker 是一个 Android 本地用时应用。打开应用或点「刷新」时，它读取 Android 使用事件，通过 ActivityWatch v0.14.3 的会话重建和 Rust 存储记录区间，再显示本机今日用时。首次使用时，可从首页打开系统设置授予「使用情况访问」。
 
