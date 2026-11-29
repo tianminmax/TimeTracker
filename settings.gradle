@@ -1,0 +1,5 @@
+rootProject.name = 'TimeTracker-Core'
+include ':mobile'
+include ':core'
+include ':plugins:webdav-sync'
+include ':plugins:activity-dashboard'

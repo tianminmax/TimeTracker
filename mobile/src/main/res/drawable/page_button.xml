@@ -1,0 +1,3 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#2240897F">
+    <item android:drawable="@drawable/navigation_glass" />
+</ripple>

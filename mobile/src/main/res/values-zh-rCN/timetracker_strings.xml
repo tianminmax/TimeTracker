@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usage_today">今日用时</string>
+    <string name="plugin_section">插件</string>
+    <string name="plugin_run_error">插件运行失败。</string>
+    <string name="usage_refresh">刷新</string>
+    <string name="usage_open_settings">打开设置</string>
+    <string name="usage_loading">正在读取使用记录…</string>
+    <string name="usage_access_required">请在安卓设置中开启使用情况访问权限。</string>
+    <string name="usage_empty">今天还没有采集到应用使用记录。</string>
+    <string name="usage_error">无法读取使用记录，请刷新重试。</string>
+    <string name="usage_app_count">已记录 %1$d 个应用</string>
+    <string name="nav_today">详情</string>
+    <string name="nav_dashboard">面板</string>
+    <string name="nav_devices">设备</string>
+    <string name="usage_local">本机</string>
+    <string name="usage_unavailable">—</string>
+    <string name="usage_apps">应用用时</string>
+    <string name="usage_total_value">%1$d 小时 %2$d 分</string>
+    <string name="usage_updated">更新于 %1$s</string>
+    <string name="usage_hour_value">%1$s，%2$d 分钟</string>
+    <string name="devices_sync_status">同步状态</string>
+    <string name="devices_sync_now">同步记录</string>
+    <string name="devices_sync_running">正在同步记录…</string>
+    <string name="devices_sync_initial">同步完成后在这里查看结果。</string>
+    <string name="devices_sync_result">最近同步尝试 %1$s\n%2$s</string>
+    <string name="devices_cached">已缓存设备</string>
+    <string name="devices_settings">WebDAV 设置</string>
+    <string name="devices_cache_empty">还没有拉取到设备记录。</string>
+    <string name="devices_cache_error">无法读取设备缓存。</string>
+    <string name="devices_cached_badge">已缓存</string>
+    <string name="devices_coverage">缓存覆盖范围\n%1$s 至 %2$s</string>
+    <plurals name="devices_cache_count">
+        <item quantity="other">%d 台设备</item>
+    </plurals></resources>

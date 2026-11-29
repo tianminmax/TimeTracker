@@ -1,0 +1,2016 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeTracker · 学习与用屏行为分析</title>
+<script>
+const androidApp = location.hostname === 'dashboard.timetracker.invalid';
+document.documentElement.toggleAttribute('data-embedded', androidApp);
+</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --panel-soft: #f8fafb;
+  --ink: #16202a;
+  --muted: #60707d;
+  --line: #e1e7ec;
+  --accent: #168478;
+  --accent-soft: rgba(22, 132, 120, 0.10);
+  --warn: #c86d28;
+  --warn-soft: rgba(200, 109, 40, 0.12);
+  --blue: #4678b2;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.03);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f151a;
+    --panel: #182229;
+    --panel-soft: #1e2a33;
+    --ink: #e4ecf2;
+    --muted: #98aab6;
+    --line: #2b3a45;
+    --accent: #4ec4b6;
+    --accent-soft: rgba(78, 196, 182, 0.14);
+    --warn: #ef9a53;
+    --warn-soft: rgba(239, 154, 83, 0.16);
+    --blue: #7eb0eb;
+    --shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+}
+* { box-sizing: border-box; }
+html[data-embedded] body { background: transparent; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 18px 56px;
+  padding-bottom: max(56px, var(--host-bottom, 0px));
+}
+small, .muted { color: var(--muted); }
+button, input, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 11px;
+  transition: border-color .15s, background .15s;
+}
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+button:hover, select:hover, input:hover { border-color: var(--muted); }
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+button.primary:hover { opacity: .92; }
+button.ghost { background: var(--panel-soft); }
+
+/* Header & Filter Bar */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.title-wrap small {
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.title-wrap h1 {
+  margin: 2px 0 0;
+  font-size: 24px;
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ver-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.filter-bar {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.coverage-pill {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+/* Layer 1: summary cards */
+.summary-status, .summary-extra {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.summary-extra h2 { margin: 0 0 10px; font-size: 18px; }
+.summary-extra dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin: 0;
+}
+.summary-extra dt { color: var(--muted); }
+.summary-extra dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1.35fr 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.kpi-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.kpi-card.hero {
+  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-soft) 100%);
+  border-top: 3px solid var(--accent);
+}
+.kpi-card.hero.blue { border-top-color: var(--blue); }
+.kpi-card.warn-card { border-top: 3px solid var(--warn); }
+.kpi-label {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.kpi-val {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 6px 0 4px;
+  line-height: 1.15;
+}
+.kpi-card:not(.hero) .kpi-val { font-size: 22px; }
+.kpi-sub {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Layer 2: Segmented Tabs */
+.tabs-nav {
+  display: inline-flex;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  flex-wrap: wrap;
+}
+.tab-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 7px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tab-btn:hover { color: var(--ink); background: var(--panel-soft); }
+.tab-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.panel-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+/* Unified Overlay Timeline */
+.legend-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  align-items: center;
+}
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.timeline-day {
+  margin: 12px 0;
+}
+.timeline-day-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.track {
+  height: 24px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.track .seg-study {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  background: var(--accent);
+  opacity: 0.85;
+  min-width: 2px;
+}
+.track .seg-hit {
+  position: absolute;
+  top: 3px;
+  height: calc(100% - 6px);
+  background: var(--warn);
+  border-radius: 2px;
+  min-width: 2px;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.4);
+}
+.track-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* Bars & Lists */
+.day-row {
+  display: grid;
+  grid-template-columns: 60px 1fr 110px;
+  align-items: center;
+  gap: 10px;
+  margin: 9px 0;
+  font-size: 13px;
+}
+.bar-bg {
+  height: 12px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+}
+.bar-fill { height: 100%; background: var(--accent); }
+.bar-fill.warn { background: var(--warn); }
+.bar-fill.blue { background: var(--blue); }
+
+.app-row { margin: 10px 0; }
+.app-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.catstack {
+  display: flex;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--panel-soft);
+  overflow: hidden;
+  margin: 8px 0 14px;
+}
+.catstack span { height: 100%; display: block; }
+
+.alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid rgba(200, 109, 40, 0.25);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.chip-group {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chip {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  color: var(--muted);
+  cursor: pointer;
+}
+.chip.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+/* 24h Rhythm Bar Chart */
+.rhythm-chart {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  grid-auto-rows: 142px;
+  gap: 8px 4px;
+  padding: 12px 6px 4px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.rhythm-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 24px;
+  min-width: 0;
+}
+.rhythm-track {
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.rhythm-col.night .rhythm-track {
+  background: rgba(100, 116, 139, 0.08);
+  border-radius: 4px;
+}
+.rhythm-bar {
+  width: 72%;
+  background: var(--blue);
+  border-radius: 3px 3px 0 0;
+  transition: height .2s;
+}
+.rhythm-col.night .rhythm-bar { background: var(--warn); }
+.rhythm-lbl {
+  justify-self: center;
+  white-space: nowrap;
+  line-height: 24px;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .rhythm-chart {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: 100px;
+  }
+}
+
+
+/* Mobile-friendly Session Flow Cards */
+.session-day-card {
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  border-radius: 10px;
+  padding: 11px 13px;
+  margin-bottom: 10px;
+}
+.session-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.session-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.session-pill {
+  background: var(--accent-soft);
+  border: 1px solid rgba(22, 132, 120, 0.28);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.35;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.session-pill.has-hit {
+  border-color: var(--warn);
+}
+.session-pill-time {
+  font-weight: 600;
+  color: var(--ink);
+}
+.session-pill-hit {
+  font-size: 11px;
+  color: var(--warn);
+  font-weight: 500;
+}
+.view-switch {
+  display: inline-flex;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.view-switch button {
+  border: none;
+  background: transparent;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.view-switch button.active {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+
+/* Tables & Details */
+.scroll { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+th, td {
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+details {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--panel-soft);
+}
+summary {
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--ink);
+}
+.detail-scroll { max-height: 320px; overflow: auto; margin-top: 8px; }
+.detail-scroll th { position: sticky; top: 0; background: var(--panel-soft); }
+
+/* Layer 3: Modals / Drawers */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 16, 22, 0.52);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 100;
+}
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 760px;
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+}
+.modal.sm { max-width: 520px; }
+.modal-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal-head :is(h2, h3) { margin: 0; font-size: 18px; }
+.modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--ink);
+  color: var(--panel);
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+  z-index: 200;
+}
+.toast.show { opacity: 1; }
+
+@media (max-width: 900px) {
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .kpi-card.hero { grid-column: span 1; }
+  .split { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  main { padding: 14px 12px max(48px, var(--host-bottom, 0px)); }
+}
+
+/* Keep data legible and allow controls to wrap on phone-sized viewports. */
+.panel, .split > *, .day-row > * { min-width: 0; }
+.date-controls, .custom-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.date-controls { justify-content: flex-start; }
+.date-controls select, .custom-dates input { min-height: 44px; }
+.custom-dates[hidden] { display: none; }
+.custom-dates label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.settings-layout { display: grid; gap: 12px; }
+.settings-group {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-soft);
+}
+.settings-group h3 { margin: 0 0 10px; font-size: 18px; }
+.setting-row + .setting-row { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.setting-title { display: block; margin-bottom: 5px; font-weight: 700; }
+.settings-description { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
+.setting-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.setting-control input[type="number"] { width: 96px; }
+.setting-control input, .setting-control select, .setting-action button { min-height: 44px; }
+.setting-action button { text-align: start; }
+.settings-group .coverage-pill { display: inline-block; margin-top: 10px; }
+.settings-bottom { margin-top: 12px; }
+@media (min-width: 700px) {
+  .settings-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .settings-wide { grid-column: 1 / -1; }
+  .settings-wide .setting-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .settings-wide .setting-links .setting-row { border: 0; margin: 0; padding: 0; }
+}
+#devicePicker { margin: 0; }
+#devicePicker summary { min-height: 44px; display: flex; align-items: center; }
+#devicePicker summary::after { content: "▸"; margin-inline-start: auto; color: var(--muted); }
+#devicePicker[open] summary::after { content: "▾"; }
+#device { display: grid; gap: 6px; min-width: 150px; margin: 0; border: 0; padding: 6px 10px; }
+#devicePicker:not([open]) #device { display: none; }
+#device label { display: flex; align-items: center; gap: 8px; }
+#common, #device input { min-width: auto; }
+.kpi-label, .coverage-pill, .tab-btn, .legend-row, .session-pill-time,
+.session-pill-hit, .day-row, .app-head, .timeline-day-head, .session-day-head,
+.track-labels, .rhythm-lbl, button, select, input, th, td { font-size: 16px; }
+dialog.modal-backdrop::backdrop { background: rgb(0 0 0 / 48%); }
+dialog.modal-backdrop { max-width: none; max-height: none; width: 100%; height: 100%; margin: 0; border: 0; background: transparent; }
+dialog.modal-backdrop[open] { display: flex; }
+.focus-comparison { grid-template-columns: 54px minmax(0, 1fr) clamp(180px, 30%, 260px); gap: 10px; }
+.comparison-bar { display: flex; height: 16px; }
+.comparison-bar .bar-fill { flex-shrink: 0; border-radius: 0; }
+.comparison-values { text-align: right; }
+.comparison-values b { color: var(--warn); }
+.daily-detail { margin: 16px 0; }
+.daily-heading, .daily-breakdown { display: flex; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin: 6px 0; }
+.daily-breakdown { justify-content: flex-start; }
+.fragmentation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); gap: 12px; }
+.fragmentation-card { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-soft); }
+.fragmentation-card h3 { margin: 0 0 8px; font-size: 16px; }
+.fragmentation-card dl { margin: 0; }
+.fragmentation-card dl div { display: flex; justify-content: space-between; gap: 8px; }
+.fragmentation-card dd { margin: 0; font-weight: 700; }
+.night-track .bar-fill { background: var(--warn); }
+.clock-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.clock-settings label { display: flex; align-items: center; gap: 6px; }
+.clock-settings input, .clock-settings button { min-height: 44px; }
+.session-pill { white-space: normal; }
+.session-pills { align-items: stretch; }
+@media (max-width: 540px) {
+  .header { gap: 10px; }
+  .actions button { min-height: 44px; }
+  .summary-extra dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .kpi-card.hero { grid-column: span 3; }
+  .kpi-card:not(.hero) { grid-column: span 2; }
+  .kpi-card { padding: 10px 8px; overflow-wrap: anywhere; }
+  .focus-comparison { grid-template-columns: 54px minmax(0, 1fr); }
+  .focus-comparison .comparison-bar { grid-row: 2; grid-column: 1 / -1; }
+  .focus-comparison .comparison-values { grid-row: 1; grid-column: 2; }
+  .tabs-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tab-btn { white-space: normal; min-height: 48px; padding: 7px 4px; }
+  .session-pill { max-width: 100%; }
+}
+</style>
+</head>
+<body>
+<main>
+  <!-- Header -->
+  <header class="header">
+    <div class="title-wrap">
+      
+      <h1>学习与用屏行为分析 <span class="ver-badge" id="demoBadge">合成数据</span></h1>
+    </div>
+    <div class="actions">
+      <button type="button" class="ghost" id="btnSettings">设置</button>
+    </div>
+  </header>
+
+  <!-- Filter Bar -->
+  <section class="filter-bar date-controls" aria-label="时间范围">
+    <label for="dateRange">时间范围</label>
+    <select id="dateRange">
+      <option value="week">最近7天</option>
+      <option value="month">最近一个月</option>
+      <option value="custom">自定义</option>
+    </select>
+    <div class="custom-dates" id="customDates" hidden>
+      <label>起始<input id="start" type="date"></label>
+      <label>结束<input id="end" type="date"></label>
+    </div>
+  </section>
+
+  <p class="summary-status" id="summaryStatus" role="status" hidden></p>
+  <section class="kpi-grid" id="kpiGrid"></section>
+  <section class="summary-extra" id="summaryExtra" aria-labelledby="summaryExtraTitle" hidden>
+    <h2 id="summaryExtraTitle">补充指标</h2>
+    <dl id="summaryExtraValues"></dl>
+  </section>
+
+  <!-- Layer 2: Segmented Tabs -->
+  <nav class="tabs-nav" id="themeTabs" aria-label="分析主题">
+    <button type="button" class="tab-btn active" data-tab="focus" aria-controls="tab-focus" aria-pressed="true">专注与干扰</button>
+    <button type="button" class="tab-btn" data-tab="apps" aria-controls="tab-apps" aria-pressed="false">时间流向与排行</button>
+    <button type="button" class="tab-btn" data-tab="rhythm" aria-controls="tab-rhythm" aria-pressed="false">作息节律</button>
+  </nav>
+
+  <!-- Tab 1: Focus & Interference -->
+  <section class="tab-pane active" id="tab-focus">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>每日专注会话与潜在干扰</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <div class="view-switch" id="timelineViewSwitch">
+            <button type="button" class="active" data-view="cards">时段卡片</button>
+            <button type="button" data-view="axis">24h 轴</button>
+          </div>
+          <div class="legend-row">
+            <span><i class="legend-dot" style="background:var(--accent)"></i>专注学习</span>
+            <span><i class="legend-dot" style="background:var(--warn)"></i>潜在干扰</span>
+          </div>
+        </div>
+      </div>
+      <div id="behaviorTimeline"></div>
+      <div class="split" style="margin-top:14px">
+        <details>
+          <summary>查看学习会话明细 (<span id="learningCount">0</span>)</summary>
+          <div class="detail-scroll" id="learningDetail"></div>
+        </details>
+        <details>
+          <summary>查看潜在干扰明细 (<span id="interferenceCount">0</span>)</summary>
+          <div class="detail-scroll" id="interferenceDetail"></div>
+        </details>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>每日学习与潜在干扰对比</h2>
+      </div>
+      <div id="behaviorDailyBars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>设备使用碎片化</h2></div>
+      <div class="fragmentation-grid" id="fragmentation"></div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Categories & Apps -->
+  <section class="tab-pane" id="tab-apps">
+    <div class="panel">
+      <div class="panel-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2>时间花在哪里</h2>
+          <button type="button" class="alert-pill" id="pendingShortcut" style="display:none"></button>
+        </div>
+      </div>
+      <div>
+        <b id="catTotal"></b>
+      </div>
+      <div class="catstack" id="catStack"></div>
+      <div class="split">
+        <div id="categories"></div>
+        <div>
+          <h3 style="margin:0 0 10px;font-size:14px;color:var(--muted)">每日分类构成</h3>
+          <div id="catDaily"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>应用使用排行榜</h2>
+        <div class="chip-group" id="appCatChips"></div>
+      </div>
+      <div id="apps"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>每日用屏时长与设备分布</h2>
+        <div class="legend-row" id="dailyDetailLegend"></div>
+      </div>
+      <div id="table"></div>
+    </div>
+  </section>
+
+  <!-- Tab 3: Rhythm -->
+  <section class="tab-pane" id="tab-rhythm">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>24 小时活动节律（日均分钟）</h2>
+        <div class="legend-row">
+          <span><i class="legend-dot" style="background:var(--blue)"></i>白天时段</span>
+          <span><i class="legend-dot" style="background:var(--warn)"></i><span id="nightLegend"></span></span>
+        </div>
+      </div>
+      <div class="rhythm-chart" id="rhythmChart"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>每日夜间用屏占比</h2>
+      </div>
+      <div id="nightDaily"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>夜间使用应用排行</h2></div>
+      <div id="nightApps"></div>
+    </div>
+  </section>
+</main>
+
+<dialog class="modal-backdrop" id="modalSettings" aria-labelledby="modalSettingsTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalSettingsTitle">设置</h2>
+      <button type="button" data-close="modalSettings">关闭</button>
+    </div>
+    <div class="modal-body settings-layout">
+      <section class="settings-group" aria-labelledby="deviceSettingsTitle">
+        <h3 id="deviceSettingsTitle">设备与覆盖</h3>
+        <div class="setting-row">
+          <details id="devicePicker">
+            <summary id="deviceSummary" aria-describedby="deviceHelp">全部设备</summary>
+            <fieldset id="device" aria-label="纳入统计的设备"></fieldset>
+          </details>
+          <p class="settings-description" id="deviceHelp">选择要纳入所有图表的设备。同时活动的时段只计一次。</p>
+        </div>
+        <div class="setting-row">
+          <label class="setting-title" for="phone">指定手机</label>
+          <div class="setting-control"><select id="phone" aria-describedby="phoneHelp"></select></div>
+          <p class="settings-description" id="phoneHelp">指定哪台设备的娱乐活动用于潜在干扰判定。需同时选中这台手机和有同期覆盖的其他设备。</p>
+        </div>
+        <div class="setting-row">
+          <label class="setting-control"><input id="common" type="checkbox" aria-describedby="commonHelp">仅看共同覆盖日期</label>
+          <p class="settings-description" id="commonHelp">只保留所有已选设备完整覆盖的统计日。</p>
+          <div class="coverage-pill" id="coverage" aria-live="polite"></div>
+        </div>
+      </section>
+      <section class="settings-group" aria-labelledby="timeSettingsTitle">
+        <h3 id="timeSettingsTitle">时间口径</h3>
+        <div class="setting-row">
+          <label class="setting-title" for="dayStart">一天的开始</label>
+          <form class="clock-settings" id="dayStartSettings">
+            <input id="dayStart" type="time" required aria-describedby="dayStartHelp">
+            <button type="submit" aria-label="应用一天的开始">应用</button>
+          </form>
+          <p class="settings-description" id="dayStartHelp">各图表以这个时刻分隔统计日。例如设为 04:00，03:59 的活动归前一日，04:00 起归当天。</p>
+        </div>
+        <div class="setting-row">
+          <span class="setting-title">夜间窗口</span>
+          <form class="clock-settings" id="nightSettings">
+            <label>开始<input id="nightStart" type="time" required aria-describedby="nightHelp"></label>
+            <label>结束<input id="nightEnd" type="time" required aria-describedby="nightHelp nightError"></label>
+            <button type="submit" aria-label="应用夜间窗口">应用</button>
+          </form>
+          <p class="settings-description" id="nightHelp">只影响夜间用屏、夜间应用排行和节律图高亮。结束早于开始时，窗口跨午夜。</p>
+          <p id="nightError" role="alert" hidden></p>
+        </div>
+      </section>
+      <section class="settings-group settings-wide" aria-labelledby="analysisSettingsTitle">
+        <h3 id="analysisSettingsTitle">分析与分类</h3>
+        <div class="setting-links">
+          <div class="setting-row setting-action">
+            <button type="button" id="btnThreshold" aria-describedby="thresholdHelp">判定阈值</button>
+            <p class="settings-description" id="thresholdHelp">调整学习会话、短会话和潜在干扰的判定条件。</p>
+          </div>
+          <div class="setting-row setting-action">
+            <button type="button" id="btnRules" aria-describedby="rulesHelp">分类规则 <span class="badge-count" id="pendingBadge">0</span></button>
+            <p class="settings-description" id="rulesHelp">修改应用分类。学习与娱乐分类也会影响专注和潜在干扰统计。</p>
+          </div>
+          <div class="setting-row setting-action">
+            <button type="button" id="btnInfo" aria-describedby="infoHelp">口径说明</button>
+            <p class="settings-description" id="infoHelp">查看时间去重、覆盖日期和各图表的计算方法。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<!-- Layer 3 Modal: Thresholds -->
+<dialog class="modal-backdrop" id="modalThreshold" aria-labelledby="modalThresholdTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalThresholdTitle">判定阈值</h2>
+      <button type="button" data-close="modalThreshold">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-layout">
+        <section class="settings-group" aria-labelledby="studyThresholdsTitle">
+          <h3 id="studyThresholdsTitle">学习会话</h3>
+          <div class="setting-row">
+            <label class="setting-title" for="studyGap">学习会话最大间隔</label>
+            <div class="setting-control"><input id="studyGap" type="number" min="0" max="30" value="5" aria-describedby="studyGapHelp">分钟</div>
+            <p class="settings-description" id="studyGapHelp">两段学习活动相隔不超过这个值时合并成一次会话。中间的间隔不计入实际学习时长。范围 0–30 分钟。</p>
+          </div>
+          <div class="setting-row">
+            <label class="setting-title" for="minStudy">最少实际学习时长</label>
+            <div class="setting-control"><input id="minStudy" type="number" min="1" max="120" value="10" aria-describedby="minStudyHelp">分钟</div>
+            <p class="settings-description" id="minStudyHelp">合并后的会话至少累计这么久的实际学习，才计入达标会话。范围 1–120 分钟。</p>
+          </div>
+        </section>
+        <section class="settings-group" aria-labelledby="fragmentThresholdsTitle">
+          <h3 id="fragmentThresholdsTitle">设备碎片化</h3>
+          <div class="setting-row">
+            <label class="setting-title" for="deviceGap">设备会话最大间隔</label>
+            <div class="setting-control"><input id="deviceGap" type="number" min="0" max="300" value="60" aria-describedby="deviceGapHelp">秒</div>
+            <p class="settings-description" id="deviceGapHelp">同一设备上的活动相隔不超过这个值时合并成一次设备会话，用于计算会话数和短会话占比。范围 0–300 秒。</p>
+          </div>
+          <div class="setting-row">
+            <label class="setting-title" for="shortMax">短会话时长上限</label>
+            <div class="setting-control"><input id="shortMax" type="number" min="1" max="600" value="120" aria-describedby="shortMaxHelp">秒</div>
+            <p class="settings-description" id="shortMaxHelp">设备会话的实际活动时长不超过这个值时，计为短会话。范围 1–600 秒。</p>
+          </div>
+        </section>
+        <section class="settings-group settings-wide" aria-labelledby="interferenceThresholdsTitle">
+          <h3 id="interferenceThresholdsTitle">潜在干扰</h3>
+          <div class="setting-row">
+            <label class="setting-title" for="minInterference">最短手机娱乐时长</label>
+            <div class="setting-control"><input id="minInterference" type="number" min="1" max="300" value="15" aria-describedby="minInterferenceHelp">秒</div>
+            <p class="settings-description" id="minInterferenceHelp">一次手机娱乐在非手机达标学习会话窗口内的实际时长达到这个值，才计入潜在干扰。范围 1–300 秒。</p>
+          </div>
+        </section>
+      </div>
+      <div class="settings-bottom">
+        <button type="button" id="resetThresholds">恢复默认阈值</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Layer 3 Modal: Rules -->
+<dialog class="modal-backdrop" id="modalRules" aria-labelledby="modalRulesTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalRulesTitle">🏷️ 应用分类规则管理</h3>
+      <button type="button" data-close="modalRules">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="toolbar">
+        <input id="ruleSearch" placeholder="搜索应用名称…" style="flex:1;min-width:160px">
+        <select id="ruleFilter">
+          <option value="">全部分类</option>
+          <option>待确认</option>
+          <option>学习</option>
+          <option>娱乐</option>
+          <option>社交通讯</option>
+          <option>工具与系统</option>
+          <option>生活事务</option>
+        </select>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="exportRules">导出规则 JSON</button>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)">
+          导入规则<input id="importRules" type="file" accept=".json,application/json" style="max-width:190px">
+        </label>
+        <button type="button" id="resetRules">恢复初始规则</button>
+      </div>
+      <div class="scroll" style="max-height:52vh">
+        <table>
+          <thead><tr><th>应用</th><th>所选范围累计</th><th>分类</th></tr></thead>
+          <tbody id="ruleRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Layer 3 Modal: Info & Sources -->
+<dialog class="modal-backdrop" id="modalInfo" aria-labelledby="modalInfoTitle">
+  <div class="modal sm">
+    <div class="modal-head">
+      <h3 id="modalInfoTitle">ⓘ 数据来源与统计口径</h3>
+      <button type="button" data-close="modalInfo">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div id="sources"></div>
+      <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
+      <p style="margin:0;line-height:1.65">
+        • <b>去重口径</b>：同设备与跨设备均采用时间区间并集；同时出现不同分类的时间计入「混合活动」。<br>
+        • <b>学习与潜在干扰</b>：学习会话仅统计已分类学习应用；潜在干扰指非手机端学习期间出现的手机娱乐活动，不代表真实注意力被打断。<br>
+        • <b>碎片化与夜间</b>：短会话按实际活动秒数判定；应用切换统计相邻唯一前台应用变化（间隔 ≤ 60 秒）；夜间窗口默认为 23:00–05:00，可在「设置」中更改。结束早于开始时跨午夜。<br>
+        • <b>每日学习与潜在干扰对比</b>：以「实际学习 + 会话窗口内的手机娱乐」为分母。两项可在时间上重叠，实际重叠另列。<br>
+        • <b>统计日与覆盖</b>：统计日默认从 04:00 到次日 04:00，可以在「设置」中更改。分界前的活动归入上一统计日，跨分界的活动按两天拆分。共同覆盖只保留所有所选设备完整覆盖的统计日。<br>
+        • <b>设备分布</b>：同时活动计入一次「多端同时」。
+      </p>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+
+
+<script>
+const DEFAULT_NIGHT = ['23:00', '05:00'];
+const SECONDS_PER_DAY = 86400;
+const DEFAULT_DAY_START = '04:00';
+const dayStartKey = 'timetracker-dashboard-prototype-day-start-v1';
+
+function clockSeconds(time) {
+  if (typeof time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 3600 + minutes * 60;
+}
+
+function nightWindows(start, end) {
+  const from = clockSeconds(start), through = clockSeconds(end);
+  if (from === null || through === null || from === through) return null;
+  if (from < through) return [[from, through]];
+  return [[0, through], [from, SECONDS_PER_DAY]].filter(([a, b]) => b > a);
+}
+
+const nightKey = 'timetracker-dashboard-prototype-night-v1';
+let nightSetting = DEFAULT_NIGHT;
+let dayStartSetting = DEFAULT_DAY_START;
+try {
+  const dayStart = localStorage.getItem(dayStartKey);
+  if (clockSeconds(dayStart) !== null) dayStartSetting = dayStart;
+  const saved = JSON.parse(localStorage.getItem(nightKey));
+  if (Array.isArray(saved) && saved.length === 2 && nightWindows(...saved)) nightSetting = saved;
+} catch {}
+const Behavior = (() => {
+  function merge(xs) {
+    const out = [];
+    for (const [a, b] of xs.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0] || x[1] - y[1])) {
+      const last = out.at(-1);
+      if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+      else out.push([a, b]);
+    }
+    return out;
+  }
+  const length = xs => merge(xs).reduce((s, [a, b]) => s + b - a, 0);
+  function intersect(a, b) {
+    a = merge(a); b = merge(b);
+    let i = 0, j = 0, out = [];
+    while (i < a.length && j < b.length) {
+      const x = Math.max(a[i][0], b[j][0]), y = Math.min(a[i][1], b[j][1]);
+      if (y > x) out.push([x, y]);
+      if (a[i][1] < b[j][1]) i++; else j++;
+    }
+    return out;
+  }
+  function sessions(xs, gap) {
+    let out = [];
+    for (const [a, b] of merge(xs)) {
+      let last = out.at(-1);
+      if (last && a - last.end <= gap) {
+        last.end = b; last.active += b - a; last.parts.push([a, b]);
+      } else out.push({ start: a, end: b, active: b - a, parts: [[a, b]] });
+    }
+    return out;
+  }
+  function appSwitches(events, gap = 60) {
+    const changes = new Map();
+    for (const [a, b, app] of events) {
+      if (b <= a) continue;
+      for (const [t, n] of [[a, 1], [b, -1]]) {
+        if (!changes.has(t)) changes.set(t, new Map());
+        let d = changes.get(t);
+        d.set(app, (d.get(app) || 0) + n);
+      }
+    }
+    let active = new Map(), prev = null, last = null, count = 0;
+    for (const [t, d] of [...changes].sort((a, b) => a[0] - b[0])) {
+      if (prev !== null && t > prev) {
+        if (active.size === 1) {
+          let app = active.keys().next().value;
+          if (last && last.app !== app && prev - last.end <= gap) count++;
+          last = { app, end: t };
+        } else if (active.size > 1) last = null;
+      }
+      for (const [app, n] of d) {
+        let v = (active.get(app) || 0) + n;
+        if (v) active.set(app, v); else active.delete(app);
+      }
+      prev = t;
+    }
+    return count;
+  }
+  function day(timeline, chosen, rules, phone, opts = {}) {
+    const { studyGap = 300, minStudy = 600, deviceGap = 60, shortMax = 120, phoneGap = 30,
+      minInterference = 15, night = nightWindows(...DEFAULT_NIGHT) } = opts;
+    const selected = chosen.flatMap(d => timeline[d] || []);
+    const byCat = (events, c) => events.filter(e => (rules.get(e[2]) || '待确认') === c).map(e => e.slice(0, 2));
+    const learning = sessions(byCat(selected, '学习'), studyGap).filter(s => s.active >= minStudy);
+    const device = {};
+    for (const d of chosen) {
+      let ev = timeline[d] || [], ss = sessions(ev, deviceGap);
+      device[d] = {
+        count: ss.length,
+        short: ss.filter(s => s.active <= shortMax).length,
+        switches: appSwitches(ev)
+      };
+    }
+    const eligible = phone && chosen.includes(phone) && chosen.some(d => d !== phone);
+    let interference = null;
+    if (eligible) {
+      const anchor = byCat(chosen.filter(d => d !== phone).flatMap(d => timeline[d] || []), '学习');
+      const anchors = sessions(anchor, studyGap).filter(s => s.active >= minStudy);
+      const entertainment = byCat(timeline[phone] || [], '娱乐');
+      const bouts = sessions(entertainment, phoneGap);
+      let hits = [];
+      for (const a of anchors) {
+        for (const b of bouts) {
+          if (b.end <= a.start || b.start >= a.end) continue;
+          const inside = intersect(b.parts, [[a.start, a.end]]);
+          const seconds = length(inside);
+          if (seconds < minInterference) continue;
+          hits.push({
+            start: inside[0][0], end: inside.at(-1)[1],
+            seconds, overlap: length(intersect(inside, a.parts)),
+            anchorStart: a.start, anchorEnd: a.end, anchorActive: a.active
+          });
+        }
+      }
+      interference = {
+        count: hits.length,
+        seconds: hits.reduce((s, x) => s + x.seconds, 0),
+        overlap: hits.reduce((s, x) => s + x.overlap, 0),
+        anchors: anchors.length,
+        hits
+      };
+    }
+    return {
+      learning,
+      qualified: learning.reduce((s, x) => s + x.active, 0),
+      device,
+      interference,
+      late: length(intersect(selected, night))
+    };
+  }
+  return { merge, length, intersect, sessions, appSwitches, day };
+})();
+
+function activeSets(timeline) {
+  const edges = new Map();
+  for (const [device, events] of Object.entries(timeline)) {
+    for (const [start, end, app] of events) {
+      const key = JSON.stringify([device, app]);
+      for (const [time, delta] of [[start, 1], [end, -1]]) {
+        if (!edges.has(time)) edges.set(time, []);
+        edges.get(time).push([key, delta]);
+      }
+    }
+  }
+  const active = new Map();
+  let previous = 0;
+  const slices = [];
+  for (const [time, changes] of [...edges].sort(([a], [b]) => a - b)) {
+    if (time > previous && active.size) {
+      slices.push([[...active.keys()].map(key => JSON.parse(key)), time - previous, previous]);
+    }
+    for (const [key, delta] of changes) {
+      const next = (active.get(key) || 0) + delta;
+      if (next) active.set(key, next);
+      else active.delete(key);
+    }
+    previous = time;
+  }
+  return slices;
+}
+
+function demoData() {
+  const computer = '示例电脑', phone = '示例手机', tablet = '示例平板';
+  const first = Date.UTC(2026, 0, 1) / 1000;
+  const day = index => first + index * SECONDS_PER_DAY;
+  const boundary = clockSeconds(DEFAULT_DAY_START);
+  const coverage = {
+    [computer]: [day(0) + boundary, day(7) + boundary],
+    [phone]: [day(0) + boundary + 3600, day(7) + boundary],
+    [tablet]: [day(0) + boundary, day(6) + boundary],
+  };
+  const timeline = { [computer]: [], [phone]: [], [tablet]: [] };
+  for (let i = 0; i < 7; i++) {
+    if (i === 5) continue;
+    const event = (start, end, app) => [day(i) + start * 60, day(i) + end * 60, app];
+    const shift = i * 11;
+    timeline[computer].push(event(530 + shift, 560 + shift, '示例笔记'),
+      event(563 + shift, 605 + shift, '示例阅读器'), event(820, 890 + shift, '示例文档'));
+    timeline[phone].push(event(1440 + 220, 1440 + 228 + i, '示例短视频'),
+      event(721, 737, '示例聊天'), event(1390, 1415, '示例短视频'));
+    if (i < 6) timeline[tablet].push(event(950, 979 + shift, '示例阅读器'), event(990, 1020, '示例浏览器'));
+    if (i % 3 !== 2) timeline[phone].push(event(558 + shift, 574 + shift, '示例短视频'));
+  }
+  return { coverage, timeline, phone,
+    rules: { '学习': ['示例笔记', '示例阅读器'], '娱乐': ['示例短视频'], '社交通讯': ['示例聊天'], '工作': ['示例文档'] } };
+}
+
+function wallInstant(date, clock, local) {
+  if (!local) return date + clock;
+  const day = new Date(date * 1000);
+  return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 0, 0, clock).getTime() / 1000;
+}
+
+function calendarDay(seconds, local) {
+  if (!local) return Math.floor(seconds / SECONDS_PER_DAY) * SECONDS_PER_DAY;
+  const date = new Date(seconds * 1000);
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 1000;
+}
+
+// Demo timestamps use a timezone-neutral calendar. Android timestamps use the device's local clock.
+function analysisDays(source, dayStart, local = false) {
+  const days = new Map();
+  function split(from, through, visit) {
+    let date = calendarDay(from, local);
+    if (from < wallInstant(date, dayStart, local)) date -= SECONDS_PER_DAY;
+    for (let cursor = from; cursor < through; date += SECONDS_PER_DAY) {
+      const boundary = wallInstant(date, dayStart, local);
+      const next = wallInstant(date + SECONDS_PER_DAY, dayStart, local);
+      const end = Math.min(through, next);
+      if (end <= cursor) continue;
+      visit(date, cursor - boundary, end - boundary, boundary, next - boundary);
+      cursor = end;
+    }
+  }
+  const devices = Object.keys(source.coverage);
+  for (const device of devices) {
+    const [start, end] = source.coverage[device];
+    split(start, end, (date, from, through, boundary, length) => {
+      if (!days.has(date)) days.set(date, { boundary, length, coverage: {}, timeline: {} });
+      const day = days.get(date);
+      day.coverage[device] = [from, through];
+      day.timeline[device] = [];
+    });
+    for (const [from, through, app] of source.timeline[device]) {
+      split(Math.max(from, start), Math.min(through, end), (date, begin, finish) => {
+        days.get(date).timeline[device].push([begin, finish, app]);
+      });
+    }
+  }
+  return [...days].sort(([a], [b]) => a - b).map(([date, day]) => {
+    const timeline = Object.fromEntries(devices.map(device => [device, day.timeline[device] || []]));
+    const statuses = Object.fromEntries(devices.map(device => {
+      const range = day.coverage[device];
+      const coverage = !range ? 'outside' : range[0] === 0 && range[1] === day.length ? 'interior' : 'partial';
+      return [device, { coverage, range }];
+    }));
+    return { date: new Date(date * 1000).toISOString().slice(0, 10), calendar: date, boundary: day.boundary,
+      length: day.length, devices: statuses, timeline, active_sets: activeSets(timeline) };
+  });
+}
+
+let data = androidApp ? { status: 'loading', coverage: {}, timeline: {}, rules: {} } : demoData();
+let names = Object.keys(data.coverage);
+let daily = analysisDays(data, clockSeconds(dayStartSetting), androidApp);
+function windowsInAnalysisDay(windows, start) {
+  const sameDate = Behavior.intersect(windows, [[start, SECONDS_PER_DAY]])
+    .map(([a, b]) => [a - start, b - start]);
+  const nextDate = Behavior.intersect(windows, [[0, start]])
+    .map(([a, b]) => [a + SECONDS_PER_DAY - start, b + SECONDS_PER_DAY - start]);
+  return Behavior.merge([...sameDate, ...nextDate]);
+}
+
+function localNightWindows(row, windows) {
+  return Behavior.merge([row.calendar, row.calendar + SECONDS_PER_DAY].flatMap(date =>
+    windows.map(([start, end]) => [wallInstant(date, start, true) - row.boundary,
+      wallInstant(date, end, true) - row.boundary])
+  ).map(([start, end]) => [Math.max(0, start), Math.min(row.length, end)]));
+}
+const $ = id => document.getElementById(id);
+const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+const fmt = s => {
+  if (s > 0 && s < 60) return `${Math.round(s)} 秒`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} 分钟` : `${Math.floor(m / 60)} 小时 ${m % 60} 分钟`;
+};
+const timeLabel = s => {
+  const m = Math.floor(s % SECONDS_PER_DAY / 60);
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+};
+function bounded(id, lo, hi, def) {
+  const raw = $(id).value;
+  const n = raw === '' ? def : Number(raw);
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
+}
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// Rules & State
+const cats = ['学习', '娱乐', '社交通讯', '工作', '工具与系统', '生活事务', '待确认', '混合活动'];
+const colors = ['#168478', '#c86d28', '#7774b1', '#4368a4', '#5a82a6', '#8a9470', '#9099a3', '#c15c78'];
+let baseRules = new Map(Object.entries(data.rules).flatMap(([cat, apps]) => apps.map(a => [a, cat])));
+let rules = new Map(baseRules);
+let ruleOverrides = new Map();
+const appLabel = key => data.labels?.[key] || key;
+const deviceLabel = key => data.devices?.[key] || key;
+const allApps = () => [...new Set(Object.values(data.timeline).flatMap(events => events.map(([, , app]) => app)))];
+const ruleKey = 'timetracker-dashboard-prototype-rules-v1';
+const filterKey = 'timetracker-dashboard-device-filters-v1';
+const thresholdKey = 'timetracker-dashboard-thresholds-v1';
+const thresholdIds = ['studyGap', 'minStudy', 'deviceGap', 'shortMax', 'minInterference'];
+let hasStoredRules = false;
+let filters = {};
+let thresholds;
+try {
+  filters = JSON.parse(localStorage.getItem(filterKey)) || {};
+  thresholds = JSON.parse(localStorage.getItem(thresholdKey));
+} catch {}
+let activeAppCat = '全部';
+let timelineView = 'cards';
+let resetConfirmArmed = false;
+
+function applyRules(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw Error('规则必须为对象');
+  let next = new Map();
+  for (const [cat, apps] of Object.entries(obj)) {
+    if (!cats.slice(0, -1).includes(cat) || !Array.isArray(apps) || apps.some(a => typeof a !== 'string')) {
+      throw Error('分类或应用名称不合法');
+    }
+    for (const app of apps) {
+      if (next.has(app)) throw Error('应用重复：' + app);
+      next.set(app, cat);
+    }
+  }
+  ruleOverrides = next;
+  rules = new Map([...baseRules, ...ruleOverrides]);
+}
+try {
+  const saved = localStorage.getItem(ruleKey);
+  if (saved) {
+    applyRules(JSON.parse(saved));
+    hasStoredRules = true;
+  }
+} catch (e) {}
+
+function ruleObject(entries = rules) {
+  return Object.fromEntries(cats.slice(0, -1).map(c => [c, [...entries].filter(([, v]) => v === c).map(([a]) => a).sort()]));
+}
+function persist() {
+  try {
+    localStorage.setItem(ruleKey, JSON.stringify(ruleObject(ruleOverrides)));
+    hasStoredRules = true;
+    showToast('分类规则已保存');
+  } catch (e) {
+    showToast('当前环境不支持本地保存，请导出 JSON 备份');
+  }
+}
+
+function fillDevices() {
+  const selected = Array.isArray(filters.selected) ? new Set(filters.selected) : null;
+  $('device').innerHTML = names.map(n =>
+    `<label><input type="checkbox" value="${esc(n)}" ${!selected || selected.has(n) ? 'checked' : ''}> ${esc(deviceLabel(n))}</label>`
+  ).join('');
+  $('phone').innerHTML = '<option value="">未设置</option>' + names.map(n =>
+    `<option value="${esc(n)}">${esc(deviceLabel(n))}</option>`).join('');
+  const phone = filters.phone ?? data.legacyPhone ?? data.phone;
+  $('phone').value = names.includes(phone) ? phone : '';
+  $('common').checked = Boolean(filters.common);
+}
+
+// Init controls
+fillDevices();
+$('ruleFilter').innerHTML = '<option value="">全部分类</option>' + cats.slice(0, -1).map(c => `<option>${c}</option>`).join('');
+function selectedDevices() {
+  return [...$('device').querySelectorAll('input:checked')].map(input => input.value);
+}
+
+function recentDates(range, devices) {
+  const latest = daily.findLast(row => devices.some(device => row.devices[device].coverage !== 'outside'));
+  const end = latest?.date ?? daily.at(-1)?.date ??
+    new Date(calendarDay(Date.now() / 1000, androidApp) * 1000).toISOString().slice(0, 10);
+  const start = new Date(end + 'T00:00:00Z');
+  if (range === 'month') {
+    const day = start.getUTCDate();
+    start.setUTCDate(1);
+    start.setUTCMonth(start.getUTCMonth() - 1);
+    const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+    start.setUTCDate(Math.min(day, lastDay) + 1);
+  } else {
+    start.setUTCDate(start.getUTCDate() - 6);
+  }
+  return [start.toISOString().slice(0, 10), end];
+}
+
+let lastPreset = 'week';
+$('dateRange').onchange = () => {
+  const range = $('dateRange').value;
+  $('customDates').hidden = range !== 'custom';
+  if (range === 'custom') {
+    if (!$('start').value && !$('end').value) {
+      const [start, end] = recentDates(lastPreset, selectedDevices());
+      $('start').value = start;
+      $('end').value = end;
+    }
+  } else {
+    lastPreset = range;
+  }
+  render();
+};
+for (const id of ['start', 'end']) $(id).onchange = render;
+for (const id of ['device', 'phone', 'common']) $(id).onchange = () => {
+  const selected = selectedDevices();
+  filters = { selected: selected.length === names.length ? null : selected, phone: $('phone').value, common: $('common').checked };
+  try { localStorage.setItem(filterKey, JSON.stringify(filters)); } catch {}
+  render();
+};
+function persistThresholds() {
+  thresholds = Object.fromEntries(thresholdIds.map(id => [id, $(id).value]));
+  try { localStorage.setItem(thresholdKey, JSON.stringify(thresholds)); } catch {}
+}
+for (const id of thresholdIds) {
+  if (thresholds?.[id] != null) $(id).value = thresholds[id];
+  $(id).onchange = () => { persistThresholds(); render(); };
+}
+$('dayStart').value = dayStartSetting;
+$('dayStartSettings').onsubmit = event => {
+  event.preventDefault();
+  const value = $('dayStart').value;
+  const seconds = clockSeconds(value);
+  if (seconds === null) return;
+  dayStartSetting = value;
+  daily = analysisDays(data, seconds, androidApp);
+  try { localStorage.setItem(dayStartKey, value); } catch {}
+  render();
+  window.TimeTrackerDashboard?.publishDayStart();
+};
+$('nightStart').value = nightSetting[0];
+$('nightEnd').value = nightSetting[1];
+$('nightSettings').onsubmit = event => {
+  event.preventDefault();
+  const next = [$('nightStart').value, $('nightEnd').value];
+  if (!nightWindows(...next)) {
+    $('nightError').textContent = '开始与结束时间须不同。';
+    $('nightError').hidden = false;
+    return;
+  }
+  $('nightError').hidden = true;
+  nightSetting = next;
+  try { localStorage.setItem(nightKey, JSON.stringify(next)); } catch {}
+  render();
+};
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    $('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+
+document.querySelectorAll('#timelineViewSwitch button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#timelineViewSwitch button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    timelineView = btn.dataset.view;
+    render();
+  });
+});
+
+// Modals
+function openModal(id) { if (!$(id).open) $(id).showModal(); }
+function closeModal(id) { $(id).close(); }
+$('btnSettings').onclick = () => openModal('modalSettings');
+for (const [button, modal] of [['btnThreshold', 'modalThreshold'], ['btnRules', 'modalRules'], ['btnInfo', 'modalInfo']]) {
+  $(button).onclick = () => {
+    closeModal('modalSettings');
+    $(modal).addEventListener('close', () => openModal('modalSettings'), { once: true });
+    openModal(modal);
+  };
+}
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.addEventListener('click', () => closeModal(btn.dataset.close));
+});
+document.querySelectorAll('.modal-backdrop').forEach(bg => {
+  bg.addEventListener('click', e => { if (e.target === bg) bg.close(); });
+});
+
+$('resetThresholds').onclick = () => {
+  $('studyGap').value = 5; $('minStudy').value = 10; $('deviceGap').value = 60; $('shortMax').value = 120; $('minInterference').value = 15;
+  persistThresholds();
+  render();
+  showToast('已恢复默认判定阈值');
+};
+
+// Rules Toolbar
+$('ruleSearch').oninput = render;
+$('ruleFilter').onchange = render;
+$('ruleRows').addEventListener('change', e => {
+  if (e.target.matches('select[data-app]')) {
+    ruleOverrides.set(e.target.dataset.app, e.target.value);
+    rules.set(e.target.dataset.app, e.target.value);
+    persist();
+    render();
+  }
+});
+$('exportRules').onclick = () => {
+  const json = JSON.stringify(ruleObject(), null, 2);
+  if (androidApp) {
+    location.href = '/export?rules=' + encodeURIComponent(json);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'rules.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('importRules').onchange = async e => {
+  try {
+    if (!e.target.files.length) return;
+    if (e.target.files[0].size > 128_000) throw Error('分类规则文件过大');
+    applyRules(JSON.parse(await e.target.files[0].text()));
+    persist();
+    render();
+  } catch (err) {
+    showToast('导入失败：' + err.message);
+  } finally {
+    e.target.value = '';
+  }
+};
+$('resetRules').onclick = () => {
+  if (!resetConfirmArmed) {
+    resetConfirmArmed = true;
+    $('resetRules').textContent = '确认恢复初始规则？';
+    setTimeout(() => { resetConfirmArmed = false; $('resetRules').textContent = '恢复初始规则'; }, 3500);
+    return;
+  }
+  resetConfirmArmed = false;
+  $('resetRules').textContent = '恢复初始规则';
+  ruleOverrides.clear();
+  rules = new Map(baseRules);
+  persist();
+  render();
+};
+
+function categoryStats(rows, chosen) {
+  const out = Object.fromEntries(cats.map(c => [c, 0]));
+  const chosenSet = new Set(chosen);
+  const classify = apps => {
+    const cs = new Set(apps.map(a => rules.get(a) || '待确认'));
+    return cs.size > 1 ? '混合活动' : [...cs][0];
+  };
+  for (const r of rows) {
+    for (const [pairs, s] of r.active_sets) {
+      const apps = pairs.filter(([device]) => chosenSet.has(device)).map(([, app]) => app);
+      if (apps.length) out[classify(apps)] += s;
+    }
+  }
+  return out;
+}
+
+function byDevice(row, chosen) {
+  const out = new Map();
+  for (const [pairs, seconds] of row.active_sets) {
+    const devices = [...new Set(pairs.map(([device]) => device).filter(device => chosen.includes(device)))];
+    if (!devices.length) continue;
+    const segment = devices.length > 1 ? '多端同时' : devices[0];
+    out.set(segment, (out.get(segment) || 0) + seconds);
+  }
+  return out;
+}
+
+function appUsageTotals(rows, chosen, windows = null) {
+  const totals = new Map();
+  const devices = new Set(chosen);
+  for (const row of rows) {
+    const intervals = typeof windows === 'function' ? windows(row) : windows;
+    for (const [pairs, duration, start] of row.active_sets) {
+    const seconds = intervals ? sum(intervals, ([from, through]) =>
+      Math.max(0, Math.min(start + duration, through) - Math.max(start, from))) : duration;
+    if (!seconds) continue;
+    const apps = new Set(pairs.filter(([device]) => devices.has(device)).map(([, app]) => app));
+    for (const app of apps) totals.set(app, (totals.get(app) || 0) + seconds);
+    }
+  }
+  return totals;
+}
+
+function appRanking(entries, emptyLabel) {
+  const ranked = [...entries].sort((a, b) => b[1] - a[1]).slice(0, 15);
+  if (!ranked.length) return `<p>${esc(emptyLabel)}</p>`;
+  const peak = ranked[0][1];
+  return ranked.map(([name, seconds]) => {
+    const category = rules.get(name) || '待确认';
+    const color = colors[cats.indexOf(category)];
+    return `
+      <div class="app-row">
+        <div class="app-head"><span>${esc(appLabel(name))} · ${category}</span><b>${fmt(seconds)}</b></div>
+        <div class="bar-bg"><span class="bar-fill" style="width:${seconds / peak * 100}%;background:${color}"></span></div>
+      </div>`;
+  }).join('');
+}
+
+function render() {
+  const cacheUnavailable = androidApp && (data.status !== 'ready' || !names.length);
+  $('kpiGrid').hidden = cacheUnavailable;
+  $('themeTabs').hidden = cacheUnavailable;
+  $('dateRange').disabled = cacheUnavailable;
+  document.querySelectorAll('.tab-pane').forEach(pane => { pane.hidden = cacheUnavailable; });
+  if (cacheUnavailable) {
+    $('summaryExtra').hidden = true;
+    $('summaryStatus').hidden = false;
+    $('summaryStatus').textContent = data.status === 'loading' ? '正在读取本地同步缓存…'
+      : data.status === 'error' ? '无法读取本地同步缓存。' : '尚无本地同步缓存。可在「设备」页面同步后查看。';
+    $('coverage').textContent = '暂无设备缓存';
+    return;
+  }
+  const chosen = selectedDevices();
+  const phone = $('phone').value;
+  $('deviceSummary').textContent = chosen.length === names.length ? '全部设备' : `已选 ${chosen.length} 台`;
+  const range = $('dateRange').value;
+  const [start, end] = range === 'custom' ? [$('start').value, $('end').value] : recentDates(range, chosen);
+  const requested = start && end ? daily.filter(r => r.date >= start && r.date <= end) : [];
+  const rows = requested.filter(r => chosen.some(k => r.devices[k].coverage !== 'outside') &&
+    (!$('common').checked || chosen.every(k => r.devices[k].coverage === 'interior')));
+  const n = rows.length;
+  const boundary = r => chosen.some(k => r.devices[k].coverage !== 'interior');
+  const distribution = new Map(rows.map(r => [r.date, byDevice(r, chosen)]));
+  const time = r => sum([...distribution.get(r.date).values()], s => s);
+  const total = sum(rows, time);
+
+  $('coverage').textContent = n
+    ? `${n} 个覆盖日 · ${rows.filter(boundary).length} 天部分覆盖`
+    : chosen.length ? '所选范围无匹配覆盖日期' : '请选择设备';
+
+  // Behavior computation
+  const dayStart = clockSeconds(dayStartSetting);
+  const wallTime = seconds => timeLabel(dayStart + seconds);
+  const formatDayTime = (day, seconds) => {
+    if (!androidApp) return wallTime(seconds);
+    const time = new Date((day.boundary + seconds) * 1000);
+    return timeLabel(time.getHours() * 3600 + time.getMinutes() * 60);
+  };
+  const night = nightWindows(...nightSetting);
+  const nightByDate = new Map(rows.map(row => [row.date, androidApp ? localNightWindows(row, night)
+    : windowsInAnalysisDay(night, dayStart)]));
+  const opts = {
+    studyGap: bounded('studyGap', 0, 30, 5) * 60,
+    minStudy: bounded('minStudy', 1, 120, 10) * 60,
+    deviceGap: bounded('deviceGap', 0, 300, 60),
+    shortMax: bounded('shortMax', 1, 600, 120),
+    minInterference: bounded('minInterference', 1, 300, 15)
+  };
+  const ds = rows.map(r => {
+    const covered = chosen.filter(k => r.devices[k].coverage !== 'outside');
+    const phoneRange = covered.includes(phone) && r.devices[phone].range;
+    const comparable = phoneRange && covered.some(device =>
+      device !== phone && Behavior.intersect([phoneRange], [r.devices[device].range]).length
+    );
+    return { date: r.date, boundary: r.boundary, length: r.length,
+      ...Behavior.day(r.timeline, covered, rules, comparable ? phone : '', { ...opts, night: nightByDate.get(r.date) }) };
+  });
+  const qualify = sum(ds, d => d.qualified);
+  const studyCount = sum(ds, d => d.learning.length);
+  const eligible = ds.some(d => d.interference !== null);
+  const hits = sum(ds, d => d.interference?.count || 0);
+  const hitSeconds = sum(ds, d => d.interference?.seconds || 0);
+  const lateTotal = sum(ds, d => d.late);
+  const totalSess = sum(ds, d => sum(Object.values(d.device), v => v.count));
+  const shortSess = sum(ds, d => sum(Object.values(d.device), v => v.short));
+  const shortPct = totalSess ? (100 * shortSess / totalSess).toFixed(1) : '0.0';
+  const latePct = total ? (100 * lateTotal / total).toFixed(1) : '0.0';
+
+  $('summaryStatus').hidden = total > 0;
+  $('summaryStatus').textContent = !chosen.length ? '请选择设备。'
+    : n ? '所选覆盖日内没有活动记录。' : '所选范围内没有匹配的覆盖日期。';
+  $('summaryExtra').hidden = total === 0;
+  const extra = [
+    ['覆盖日均用屏', fmt(n ? total / n : 0)],
+    ['达标学习次数', `${studyCount} 次`],
+    ...(eligible ? [['窗口内手机娱乐', fmt(hitSeconds)]] : []),
+    ['夜间用屏占比', `${latePct}%`],
+  ];
+  $('summaryExtraValues').innerHTML = extra.map(([label, value]) =>
+    `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+
+  // Layer 1 KPI (2 Hero + 3 Secondary)
+  $('kpiGrid').innerHTML = `
+    <div class="kpi-card hero">
+      <div class="kpi-label"><span>有效专注学习</span></div>
+      <div class="kpi-val">${fmt(qualify)}</div>
+    </div>
+    <div class="kpi-card hero blue">
+      <div class="kpi-label"><span>总用屏时长</span></div>
+      <div class="kpi-val">${fmt(total)}</div>
+    </div>
+    <div class="kpi-card ${eligible && hits > 0 ? 'warn-card' : ''}">
+      <div class="kpi-label"><span>潜在干扰</span></div>
+      <div class="kpi-val">${eligible ? hits + ' 段' : '—'}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>夜间用屏</span></div>
+      <div class="kpi-val">${fmt(lateTotal)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>短会话占比</span></div>
+      <div class="kpi-val">${shortPct}%</div>
+    </div>
+  `;
+
+  // Tab 1: Mobile-friendly Session Cards or 24h Axis
+  if (timelineView === 'cards') {
+    const cardsHtml = ds.map(d => {
+      const hitsList = d.interference?.hits || [];
+      if (!hitsList.length) return '';
+      const groups = new Map();
+      for (const hit of hitsList) {
+        if (!groups.has(hit.anchorStart)) groups.set(hit.anchorStart, []);
+        groups.get(hit.anchorStart).push(hit);
+      }
+      const hitPills = [...groups.values()].map(innerHits => {
+        const x = innerHits[0];
+        const hitSec = sum(innerHits, h => h.seconds);
+        const overlap = sum(innerHits, h => h.overlap);
+        return `
+          <div class="session-pill has-hit">
+            <span class="session-pill-time">${formatDayTime(d, x.anchorStart)}–${formatDayTime(d, x.anchorEnd)} · 学习 ${fmt(x.anchorActive)}</span>
+            <span class="session-pill-hit">窗口内娱乐 ${fmt(hitSec)} · 实际重叠 ${fmt(overlap)}</span>
+          </div>`;
+      }).join('');
+      if (!hitPills) return '';
+      return `
+        <div class="session-day-card">
+          <div class="session-day-head">
+            <b>${d.date}</b>
+            <span style="color:var(--warn);font-weight:600">干扰 ${d.interference.count} 次 (${fmt(d.interference.seconds)})</span>
+          </div>
+          <div class="session-pills">${hitPills}</div>
+        </div>`;
+    }).join('');
+    $('behaviorTimeline').innerHTML = cardsHtml || `<p>${eligible ? '所选范围内没有潜在干扰记录' : '请选择手机和至少一台有同期覆盖的其他设备'}</p>`;
+  } else {
+    $('behaviorTimeline').innerHTML = ds.map(d => {
+      const percent = seconds => 100 * seconds / d.length;
+      const studySpans = d.learning.map(x =>
+        `<span class="seg-study" title="学习 ${formatDayTime(d, x.start)}–${formatDayTime(d, x.end)}（实际 ${fmt(x.active)}）" style="left:${percent(x.start)}%;width:${percent(x.end - x.start)}%"></span>`
+      ).join('');
+      const hitSpans = (d.interference?.hits || []).map(x =>
+        `<span class="seg-hit" title="潜在干扰 ${formatDayTime(d, x.start)}–${formatDayTime(d, x.end)}（${Math.round(x.seconds)}秒）" style="left:${percent(x.start)}%;width:${percent(x.end - x.start)}%"></span>`
+      ).join('');
+      const hitInfo = d.interference && d.interference.count > 0 ? ` · 干扰 ${d.interference.count} 次 (${fmt(d.interference.seconds)})` : '';
+      return `
+        <div class="timeline-day">
+          <div class="timeline-day-head">
+            <b>${d.date}</b>
+            <span class="muted">学习 ${d.learning.length} 次 (${fmt(d.qualified)})${hitInfo}</span>
+          </div>
+          <div class="track">${studySpans}${hitSpans}</div>
+          <div class="track-labels">${[0, .25, .5, .75, 1].map(fraction => `<span>${fraction === 1 ? '次日 ' : ''}${formatDayTime(d, fraction * d.length)}</span>`).join('')}</div>
+        </div>`;
+    }).join('') || '<p class="muted">所选范围无数据</p>';
+  }
+
+  const tableHtml = (heads, trows) => `<table><thead><tr>${heads.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${trows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const learnRows = ds.flatMap(d => d.learning.map(x => [d.date, formatDayTime(d, x.start), formatDayTime(d, x.end), fmt(x.active), fmt(x.end - x.start)]));
+  $('learningCount').textContent = learnRows.length;
+  $('learningDetail').innerHTML = learnRows.length ? tableHtml(['日期', '开始', '结束', '实际学习', '跨度'], learnRows) : '<p class="muted">无达标学习会话</p>';
+
+  const hitRows = ds.flatMap(d => (d.interference?.hits || []).map(x => [d.date, formatDayTime(d, x.start), formatDayTime(d, x.end), fmt(x.seconds), fmt(x.overlap)]));
+  $('interferenceCount').textContent = hitRows.length;
+  $('interferenceDetail').innerHTML = eligible
+    ? (hitRows.length ? tableHtml(['日期', '开始', '结束', '命中', '重叠'], hitRows) : '<p class="muted">无潜在干扰记录</p>')
+    : '<p>请选择手机和至少一台有同期覆盖的其他设备</p>';
+
+  $('behaviorDailyBars').innerHTML = ds.map(d => {
+    const hs = d.interference?.seconds || 0;
+    const tot = d.qualified + hs;
+    const studyPct = tot ? Math.round(d.qualified / tot * 1000) / 10 : 0;
+    const hitPct = tot ? 100 - studyPct : 0;
+    return `
+      <div class="day-row focus-comparison">
+        <span>${d.date.slice(5)}</span>
+        <div class="bar-bg comparison-bar">
+          ${tot ? `<span class="bar-fill" style="width:${studyPct}%"></span>${hs > 0 ? `<span class="bar-fill warn" style="width:${hitPct}%"></span>` : ''}` : ''}
+        </div>
+        <span class="comparison-values">${tot
+          ? (d.interference ? `学习 ${studyPct.toFixed(1)}%${hitPct > 0 ? ` · <b>潜在干扰 ${hitPct.toFixed(1)}%</b>` : ''}` : '仅有学习数据')
+          : '无活动'}</span>
+      </div>`;
+  }).join('') || '<p class="muted">无数据</p>';
+
+  $('fragmentation').innerHTML = chosen.map(device => {
+    const entries = ds.map(day => day.device[device]).filter(Boolean);
+    if (!entries.length) return '';
+    const count = sum(entries, day => day.count);
+    const short = sum(entries, day => day.short);
+    const switches = sum(entries, day => day.switches);
+    return `<article class="fragmentation-card">
+      <h3>${esc(deviceLabel(device))}</h3>
+      <dl>
+        <div><dt>短会话占比</dt><dd>${count ? (100 * short / count).toFixed(1) + '%' : '—'}</dd></div>
+        <div><dt>短会话 / 全部会话</dt><dd>${short} / ${count}</dd></div>
+        <div><dt>应用切换</dt><dd>${switches} 次</dd></div>
+      </dl>
+    </article>`;
+  }).join('') || '<p>无覆盖数据</p>';
+
+  // Tab 2: Categories & Apps
+  const totals = categoryStats(rows, chosen);
+  const catTotal = sum(Object.values(totals), x => x);
+  const rankedCategories = cats.map((name, index) => ({
+    name,
+    color: colors[index],
+    seconds: totals[name],
+    percent: catTotal ? totals[name] / catTotal * 100 : 0,
+  })).sort((a, b) => b.seconds - a.seconds);
+  $('catTotal').textContent = fmt(catTotal);
+  $('catStack').innerHTML = rankedCategories.filter(category => category.seconds > 0)
+    .map(({name, color, seconds, percent}) => `<span title="${name} ${fmt(seconds)}" style="width:${percent}%;background:${color}"></span>`).join('');
+  $('categories').innerHTML = rankedCategories.map(({name, color, seconds, percent}) => `
+    <div class="app-row">
+      <div class="app-head"><span><i class="legend-dot" style="background:${color}"></i>${name}</span><b>${fmt(seconds)} · ${percent.toFixed(1)}%</b></div>
+      <div class="bar-bg"><span class="bar-fill" style="width:${percent}%;background:${color}"></span></div>
+    </div>`).join('');
+  $('catDaily').innerHTML = rows.map(r => {
+    const v = categoryStats([r], chosen), t = sum(Object.values(v), x => x);
+    return `<div class="day-row"><span>${r.date.slice(5)}</span><div class="catstack" style="margin:0">${cats.map((c, i) => v[c] > 0 ? `<span title="${c} ${fmt(v[c])}" style="width:${t ? v[c] / t * 100 : 0}%;background:${colors[i]}"></span>` : '').join('')}</div><span style="text-align:right">${fmt(t)}</span></div>`;
+  }).join('') || '<p class="muted">无数据</p>';
+
+  // App Ranking + Category Filter Chips
+  const appTotals = appUsageTotals(rows, chosen);
+  const pendingApps = allApps().filter(a => (rules.get(a) || '待确认') === '待确认');
+  $('pendingBadge').textContent = pendingApps.length;
+  $('pendingBadge').style.display = pendingApps.length ? 'inline-flex' : 'none';
+  if (pendingApps.length && totals['待确认'] > 0) {
+    $('pendingShortcut').style.display = 'inline-flex';
+    $('pendingShortcut').textContent = `⚠️ ${pendingApps.length} 个待确认应用（${fmt(totals['待确认'])}）→ 去分类`;
+    $('pendingShortcut').onclick = () => {
+      $('ruleFilter').value = '待确认';
+      renderRules(appTotals);
+      openModal('modalRules');
+    };
+  } else {
+    $('pendingShortcut').style.display = 'none';
+  }
+
+  const chipCats = ['全部', ...cats.slice(0, -1)];
+  $('appCatChips').innerHTML = chipCats.map(c => `<button type="button" class="chip ${activeAppCat === c ? 'active' : ''}" data-cat="${c}">${c}</button>`).join('');
+  $('appCatChips').querySelectorAll('.chip').forEach(ch => {
+    ch.onclick = () => { activeAppCat = ch.dataset.cat; render(); };
+  });
+
+  const filteredApps = [...appTotals]
+    .filter(([app]) => activeAppCat === '全部' || (rules.get(app) || '待确认') === activeAppCat);
+  $('apps').innerHTML = appRanking(filteredApps, '该分类下暂无应用记录');
+
+  // Tab 3: hourly rhythm and nightly share
+  const hourlyVals = Array.from({ length: 24 }, (_, h) => n ? sum(rows, r => {
+    const offset = h => wallInstant(r.calendar, dayStart + h * 3600, androidApp) - r.boundary;
+    const window = [[offset(h), offset(h + 1)]];
+    const clips = chosen.map(device => Behavior.intersect(r.timeline[device], window));
+    return Behavior.length(clips.flat());
+  }) / n / 60 : 0);
+  const maxH = Math.max(10, ...hourlyVals);
+  $('nightLegend').textContent = `夜间窗口 ${nightSetting.join('–')}`;
+  const rotatedNight = windowsInAnalysisDay(night, dayStart);
+  $('rhythmChart').innerHTML = hourlyVals.map((v, h) => {
+    const hour = h * 3600;
+    const nightParts = Behavior.intersect(rotatedNight, [[hour, hour + 3600]]);
+    const nightSeconds = Behavior.length(nightParts);
+    const offset = value => (value - hour) / 36;
+    const stops = nightParts.flatMap(([start, end]) => [
+      `var(--blue) ${offset(start)}%`, `var(--warn) ${offset(start)}% ${offset(end)}%`, `var(--blue) ${offset(end)}%`,
+    ]);
+    const fill = nightSeconds && nightSeconds < 3600 ? `;background:linear-gradient(to right,${stops.join(',')})` : '';
+    const pct = Math.min(100, v / maxH * 100);
+    return `
+      <div class="rhythm-col ${nightSeconds ? 'night' : ''}" title="${wallTime(hour)} · 日均 ${v.toFixed(1)} 分钟${nightSeconds && nightSeconds < 3600 ? ` · 夜间窗口覆盖 ${nightSeconds / 60} 分钟` : ''}">
+        <div class="rhythm-track"><div class="rhythm-bar" style="height:${pct}%${fill}"></div></div>
+        <span class="rhythm-lbl">${h % 3 === 0 ? wallTime(hour).replace(/:00$/, '') : ''}</span>
+      </div>`;
+  }).join('');
+
+  $('nightDaily').innerHTML = rows.map((row, index) => {
+    const night = ds[index].late;
+    const total = time(row);
+    const share = total ? night / total * 100 : 0;
+    return `<div class="day-row focus-comparison">
+      <span>${row.date.slice(5)}${boundary(row) ? '*' : ''}</span>
+      <div class="bar-bg comparison-bar night-track"><span class="bar-fill" style="width:${share}%"></span></div>
+      <span class="comparison-values">${total ? `${fmt(night)} · ${share.toFixed(1)}%` : '无活动'}</span>
+    </div>`;
+  }).join('') || '<p>无覆盖数据</p>';
+  $('nightApps').innerHTML = appRanking(appUsageTotals(rows, chosen, row => nightByDate.get(row.date)), '所选范围内没有夜间应用记录');
+
+  const maxDaily = Math.max(1, ...rows.map(time));
+  const devices = chosen.map((name, index) => [name, ['#4679a8', '#168478', '#a96d3c'][index % 3]]);
+  if (chosen.length > 1) devices.push(['多端同时', '#7774b1']);
+  $('dailyDetailLegend').innerHTML = devices.map(([name, color]) =>
+    `<span><i class="legend-dot" style="background:${color}"></i>${esc(deviceLabel(name))}</span>`).join('');
+  $('table').innerHTML = rows.map(row => {
+    const parts = distribution.get(row.date);
+    const present = devices.filter(([device]) => parts.has(device));
+    return `<article class="daily-detail">
+      <div class="daily-heading"><b>${row.date}${boundary(row) ? '*' : ''}</b><b>总时长 ${fmt(time(row))}</b></div>
+      <div class="bar-bg comparison-bar">${present.map(([device, color]) =>
+        `<span class="bar-fill" style="width:${parts.get(device) / maxDaily * 100}%;background:${color}"></span>`).join('')}</div>
+      <div class="daily-breakdown">${present.map(([device, color]) =>
+        `<span><i class="legend-dot" style="background:${color}"></i>${esc(deviceLabel(device))} ${fmt(parts.get(device))}</span>`).join('')}</div>
+    </article>`;
+  }).join('') || '<p>无数据</p>';
+
+  renderRules(appTotals);
+}
+
+function renderRules(appTotals) {
+  const search = $('ruleSearch').value.toLowerCase();
+  const filter = $('ruleFilter').value;
+  const list = allApps()
+    .filter(a => (appLabel(a).toLowerCase().includes(search) || a.toLowerCase().includes(search)) &&
+      (!filter || (rules.get(a) || '待确认') === filter))
+    .sort((a, b) => (appTotals.get(b) || 0) - (appTotals.get(a) || 0) || appLabel(a).localeCompare(appLabel(b), 'zh'));
+  $('ruleRows').innerHTML = list.map(a => `
+    <tr>
+      <td>${esc(appLabel(a))}</td>
+      <td>${fmt(appTotals.get(a) || 0)}</td>
+      <td><select data-app="${esc(a)}">${cats.slice(0, -1).map(c => `<option ${c === (rules.get(a) || '待确认') ? 'selected' : ''}>${c}</option>`).join('')}</select></td>
+    </tr>`).join('') || '<tr><td colspan="3" style="text-align:center">无匹配应用</td></tr>';
+}
+
+$('demoBadge').hidden = androidApp;
+$('sources').textContent = (androidApp ? '数据来自本地同步快照。' : '本原型使用合成活动和覆盖范围。') +
+  '统计采用跨设备去重，潜在干扰以去重后的非手机学习会话为参照。';
+if (androidApp) {
+  let request = 0;
+  window.TimeTrackerDashboard = {
+    publishDayStart() {
+      location.href = '/day-start?time=' + encodeURIComponent(dayStartSetting);
+    },
+    async refresh() {
+      const current = ++request;
+      try {
+        const response = await fetch('/cache.json', { cache: 'no-store' });
+        if (!response.ok) throw Error('cache unavailable');
+        const next = await response.json();
+        if (current !== request) return;
+        if (next.status === 'ready') {
+          data = next;
+          names = Object.keys(data.coverage);
+          daily = analysisDays(data, clockSeconds(dayStartSetting), true);
+          baseRules = new Map(Object.entries(data.rules).flatMap(([cat, apps]) => apps.map(app => [app, cat])));
+          if (!hasStoredRules) {
+            ruleOverrides = new Map(Object.entries(data.legacyRules || {}));
+            try { localStorage.setItem(ruleKey, JSON.stringify(ruleObject(ruleOverrides))); } catch {}
+            hasStoredRules = true;
+          }
+          rules = new Map([...baseRules, ...ruleOverrides]);
+          if (!thresholds) {
+            $('studyGap').value = data.legacyStudyGap;
+            $('minStudy').value = data.legacyMinStudy;
+          }
+          fillDevices();
+        } else {
+          data.status = next.status;
+        }
+      } catch {
+        if (current !== request) return;
+        data.status = 'error';
+      }
+      render();
+    },
+    back() {
+      const settings = document.querySelector('dialog[open]');
+      if (settings) {
+        settings.close();
+        return true;
+      }
+      if (!$('tab-focus').classList.contains('active')) {
+        document.querySelector('[data-tab="focus"]').click();
+        return true;
+      }
+      return false;
+    },
+  };
+  window.TimeTrackerDashboard.refresh();
+}
+render();
+</script>
+</body>
+</html>

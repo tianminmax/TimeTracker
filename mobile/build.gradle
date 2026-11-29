@@ -1,0 +1,111 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+android {
+    compileSdk 36
+    ndkVersion "28.2.13676358"
+
+    defaultConfig {
+        applicationId "app.timetracker.android"
+        minSdkVersion 26
+        targetSdkVersion 36
+
+        // Keep versionName committed in source so tagged builds and F-Droid agree.
+        // Tag workflows verify it matches refs/tags/v* instead of rewriting the checkout.
+        versionName '0.14.3'
+
+        // Set in CI by `bundle exec fastlane update_version`
+        versionCode 48
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    flavorDimensions "distribution"
+    productFlavors {
+        standard {
+            dimension "distribution"
+        }
+        research {
+            dimension "distribution"
+            applicationIdSuffix ".research"
+            versionNameSuffix "-research"
+            resValue "string", "app_name", "TimeTracker Research"
+        }
+    }
+    buildTypes {
+        release {
+            // Run R8: Play flags releases whose DEX optimization is below
+            // its threshold ("Bad behavior -> DEX code optimization", #268).
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            ndk {
+                debugSymbolLevel 'SYMBOL_TABLE'
+            }
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            jniDebuggable true
+            // Limit debug APK to modern ABIs used by CI emulators and physical devices.
+            // armeabi-v7a debug Rust binaries are very large and can corrupt the CI
+            // artifact when disk space is tight; they aren't needed for x86_64 emulator
+            // runs or any arm64-v8a device released since ~2014.
+            ndk {
+                abiFilters 'arm64-v8a', 'x86_64'
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+
+    namespace 'net.activitywatch.android'
+    if (project.hasProperty("doNotStrip")) {
+        packaging {
+            jniLibs {
+                keepDebugSymbols += "**/*.so"
+            }
+        }
+    }
+
+    buildFeatures {
+        viewBinding true
+        resValues true
+    }
+
+    sourceSets.main.assets.srcDir 'preview'
+    packaging.resources.merges += 'META-INF/services/app.timetracker.core.TimeTrackerPlugin'
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+    }
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':plugins:webdav-sync')
+    implementation project(':plugins:activity-dashboard')
+
+    constraints {
+        implementation 'androidx.drawerlayout:drawerlayout:1.1.1'
+        implementation 'androidx.customview:customview:1.1.0'
+    }
+
+    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlin_version"
+
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.activity:activity:1.10.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-process:2.8.7'
+    implementation 'androidx.annotation:annotation:1.9.1'
+    implementation 'com.jakewharton.threetenabp:threetenabp:1.4.9'
+
+    testImplementation "junit:junit:4.13.2"
+    testImplementation 'org.json:json:20240303'
+    androidTestImplementation "androidx.test.ext:junit-ktx:$extJUnitVersion"
+    androidTestImplementation "androidx.test:runner:$androidXTestVersion"
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
+}

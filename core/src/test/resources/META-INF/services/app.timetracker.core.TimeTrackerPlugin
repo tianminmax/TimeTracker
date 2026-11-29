@@ -1,0 +1,5 @@
+app.timetracker.core.DiscoveredPlugin
+app.timetracker.core.MissingPlugin
+app.timetracker.core.FuturePlugin
+app.timetracker.core.DuplicatePlugin
+app.timetracker.core.OtherDuplicatePlugin

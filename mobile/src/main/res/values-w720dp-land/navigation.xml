@@ -1,0 +1,4 @@
+<resources>
+    <bool name="use_side_navigation">true</bool>
+    <dimen name="page_bottom_space">24dp</dimen>
+</resources>

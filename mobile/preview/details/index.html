@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>详情 · TimeTracker</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --surface: #edf2f5;
+  --ink: #16202a;
+  --muted: #536572;
+  --line: #dbe3e9;
+  --teal: #08796d;
+  --teal-fill: #138b7d;
+  --teal-soft: #e5f4f0;
+  --focus: #08796d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f151a;
+    --card: #182229;
+    --surface: #21303a;
+    --ink: #e4ecf2;
+    --muted: #a8bac6;
+    --line: #31434f;
+    --teal: #72ddd0;
+    --teal-fill: #4ec4b6;
+    --teal-soft: #1e3839;
+    --focus: #72ddd0;
+  }
+}
+* { box-sizing: border-box; }
+html[data-embedded] body { background: transparent; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+html[data-embedded] body { background: transparent; }
+main { max-width: 900px; margin: 0 auto; padding: 18px 16px max(44px, var(--host-bottom, 0px)); }
+header, .section-head, .total-heading, .app-top, .record, .dialog-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 12px;
+}
+header, .section-head, .total-heading { flex-wrap: wrap; }
+header { margin-bottom: 16px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 32px; line-height: 1.2; }
+h2 { font-size: 20px; line-height: 1.35; }
+.date, .muted, .axis-label { color: var(--muted); }
+.date { margin-top: 4px; }
+button {
+  font: inherit; color: inherit; cursor: pointer; min-height: 44px;
+  border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; background: var(--surface);
+}
+button:disabled { cursor: default; opacity: .65; }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.card { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.overview { padding: 16px; margin-bottom: 14px; }
+.total-heading { align-items: baseline; }
+.total { margin-top: 4px; font-size: clamp(32px, 6vw, 44px); font-weight: 730; color: var(--teal); line-height: 1.2; }
+.summary-meta { margin-top: 8px; display: flex; gap: 6px 16px; flex-wrap: wrap; color: var(--muted); }
+.chart { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+.chart-heading { margin-bottom: 10px; }
+.hour-grid { display: grid; grid-template-columns: repeat(var(--hour-columns, 12), minmax(0, 1fr)); gap: 5px 2px; }
+.hour {
+  display: grid; grid-template-rows: 48px 22px; justify-items: center; align-items: center;
+  min-width: 0; border-color: transparent; padding: 3px 1px 0; background: transparent; border-radius: 5px;
+}
+.hour:hover, .hour[aria-pressed="true"] { background: var(--teal-soft); }
+.hour[aria-pressed="true"] { border-color: var(--focus); }
+.hour:disabled { opacity: 1; }
+.hour-track { position: relative; align-self: stretch; width: 65%; max-width: 22px; border-radius: 4px; background: var(--surface); overflow: hidden; }
+.hour-fill { position: absolute; inset: auto 0 0; height: var(--used); background: var(--teal-fill); border-radius: 3px; }
+.axis-label { font-size: 16px; font-variant-numeric: tabular-nums; }
+.apps { padding: 16px; }
+.apps .section-head { margin-bottom: 8px; }
+.apps-list { list-style: none; margin: 0; padding: 0; }
+.apps-list li + li { border-top: 1px solid var(--line); }
+.app-row {
+  display: block; width: 100%; background: transparent; border: 0; text-align: start;
+  padding: 12px 3px; border-radius: 4px;
+}
+.app-row:hover { background: var(--surface); }
+.app-name { overflow-wrap: anywhere; }
+.app-value { font-weight: 700; white-space: nowrap; }
+.app-track { display: block; height: 4px; margin-top: 7px; background: var(--surface); border-radius: 10px; overflow: hidden; }
+.app-track span { display: block; width: var(--used); height: 100%; background: var(--teal-fill); }
+.state { margin-top: 14px; }
+dialog {
+  width: min(calc(100% - 28px), 480px); max-height: 80dvh; padding: 16px;
+  color: var(--ink); box-shadow: 0 14px 50px #0004; overflow: auto;
+}
+dialog::backdrop { background: rgb(8 15 21 / 58%); }
+.dialog-head { align-items: start; }
+.records { list-style: none; margin: 10px 0 0; padding: 0; }
+.record { padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.filters {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 14px; padding: 12px 16px; margin-bottom: 14px;
+}
+.filter-group { min-width: 0; }
+.filter-group > label { display: block; margin-bottom: 4px; font-weight: 650; }
+.date-controls { display: flex; gap: 6px; }
+.date-controls button { min-width: 44px; padding-inline: 8px; }
+select, input[type="date"] {
+  font: inherit; width: 100%; min-width: 0; min-height: 44px; color: var(--ink);
+  border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 6px 10px;
+}
+.breakdown { display: grid; gap: 14px; }
+.devices { padding: 16px; }
+.device-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.device-list li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.device-list li:last-child { border-bottom: 0; }
+.device-list p { color: var(--muted); margin-top: 2px; }
+.overlap { margin-top: 10px; }
+.coverage { font-weight: 650; }
+.unavailable .hour-track { background: transparent; border: 1px dashed var(--line); }
+.record-device { color: var(--muted); flex-basis: 100%; }
+@media (min-width: 720px) {
+  .breakdown.with-devices { grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); align-items: start; }
+}
+@media (max-width: 520px) {
+  .filters { grid-template-columns: 1fr; }
+}
+@media (min-width: 680px) {
+  main { padding: 28px 24px max(56px, var(--host-bottom, 0px)); }
+  .overview, .apps { padding: 20px; }
+  .hour-grid { grid-template-columns: repeat(var(--hour-count, 24), minmax(0, 1fr)); }
+  .hour { grid-template-rows: 74px 22px; }
+}
+@media (max-width: 375px) {
+  main { padding-inline: 12px; }
+  .overview, .apps { padding-inline: 12px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>详情</h1><p class="date" id="dateLabel"></p></div>
+    <div><span class="muted" id="demo">合成数据</span><button type="button" id="refresh" hidden>刷新</button></div>
+  </header>
+  <section class="card filters" aria-label="设备和日期">
+    <div class="filter-group">
+      <label for="device">设备</label>
+      <select id="device"></select>
+    </div>
+    <div class="filter-group">
+      <label for="date">日期</label>
+      <div class="date-controls">
+        <button id="previous" type="button" aria-label="前一天">‹</button>
+        <input id="date" type="date" required>
+        <button id="next" type="button" aria-label="后一天">›</button>
+      </div>
+    </div>
+  </section>
+  <section class="card overview" aria-labelledby="totalTitle">
+    <div class="total-heading">
+      <h2 id="totalTitle">汇总用时</h2>
+      <span id="coverage" class="coverage"></span>
+    </div>
+    <p class="total" id="total">—</p>
+    <div class="summary-meta" id="timeRange"></div>
+    <p class="state" id="status" role="status" hidden></p>
+    <p class="state" id="syncError" role="status" hidden>部分同步记录无法读取。</p>
+    <button type="button" id="permission" hidden>开启本机使用情况访问</button>
+    <section class="chart" id="chart" aria-labelledby="hourTitle" hidden>
+      <div class="section-head chart-heading">
+        <h2 id="hourTitle">按小时分布</h2>
+        <span id="hourSummary" aria-live="polite"></span>
+      </div>
+      <div class="hour-grid" id="hours" aria-label="选择要查看的小时"></div>
+    </section>
+  </section>
+  <div class="breakdown" id="breakdown">
+    <section class="card apps" id="apps" aria-labelledby="appsTitle" hidden>
+      <div class="section-head">
+        <h2 id="appsTitle">应用排行</h2>
+        <button type="button" id="clearHour" hidden>查看全天</button>
+      </div>
+      <p id="appEmpty" class="muted" hidden>该时段没有活动记录。</p>
+      <ul class="apps-list" id="appList"></ul>
+    </section>
+    <section class="card devices" id="devices" aria-labelledby="devicesTitle" hidden>
+      <h2 id="devicesTitle">各设备用时</h2>
+      <p class="overlap" id="overlap"></p>
+      <ul class="device-list" id="deviceList"></ul>
+    </section>
+  </div>
+  <section class="card apps" id="plugins" hidden style="margin-top:14px">
+    <h2>插件</h2><div id="pluginActions"></div>
+  </section>
+</main>
+<dialog class="card" id="details" aria-labelledby="detailTitle">
+  <div class="dialog-head">
+    <h2 id="detailTitle"></h2>
+    <form method="dialog"><button>关闭</button></form>
+  </div>
+  <p class="muted" id="detailSummary"></p>
+  <ul class="records" id="detailRows"></ul>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const androidApp = location.hostname === 'dashboard.timetracker.invalid';
+document.documentElement.toggleAttribute('data-embedded', androidApp);
+const MINUTES_PER_DAY = 1440;
+const DAY_START = 240;
+const LAST_DATE = '2026-11-29';
+let DEVICES = { phone: '本机 · 示例手机', computer: '示例电脑', tablet: '示例平板' };
+let APPS = { reader: '示例阅读器', chat: '示例通讯', video: '示例视频', browser: '示例浏览器',
+  notes: '示例笔记', docs: '示例文档', code: '示例编辑器' };
+
+let snapshot, nativeClock, nativeDate, pendingDate;
+const esc = value => String(value).replace(/[&<>"']/g, char =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+function dateMinutes(date) { return Date.parse(date + 'T00:00:00Z') / 60_000; }
+function dateKey(minutes) { return new Date(minutes * 60_000).toISOString().slice(0, 10); }
+function clock(minutes) {
+  if (androidApp && nativeClock) return nativeClock.format(new Date(Math.round(minutes * 60_000)));
+  const minute = ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
+}
+function dayTime(minutes, boundary) {
+  if (androidApp && nativeDate) {
+    const next = nativeDate.format(new Date(Math.round(minutes * 60_000))) !==
+      nativeDate.format(new Date(Math.round(boundary * 60_000)));
+    return (next ? '次日 ' : '') + clock(minutes);
+  }
+  return (minutes >= boundary - DAY_START + MINUTES_PER_DAY ? '次日 ' : '') + clock(minutes);
+}
+function span(minutes) {
+  if (minutes > 0 && minutes < 1) return Math.max(1, Math.floor(minutes * 60)) + ' 秒';
+  minutes = Math.floor(minutes + 1e-7);
+  if (minutes < 60) return minutes + ' 分钟';
+  const rest = minutes % 60;
+  return Math.floor(minutes / 60) + ' 小时' + (rest ? ' ' + rest + ' 分钟' : '');
+}
+function clip(records, from, through) {
+  return records.flatMap(record => {
+    const start = Math.max(record.start, from);
+    const end = Math.min(record.end, through);
+    return start < end ? [{ ...record, start, end }] : [];
+  });
+}
+function merge(ranges) {
+  const merged = [];
+  for (const range of [...ranges].sort((a, b) => a.start - b.start)) {
+    const last = merged[merged.length - 1];
+    if (last && range.start <= last.end) last.end = Math.max(last.end, range.end);
+    else merged.push({ start: range.start, end: range.end });
+  }
+  return merged;
+}
+function duration(records) { return merge(records).reduce((total, range) => total + range.end - range.start, 0); }
+function simultaneous(byDevice) {
+  const events = [...byDevice.values()].flatMap(entry => merge(entry.records)
+    .flatMap(range => [[range.start, 1], [range.end, -1]])).sort((a, b) => a[0] - b[0]);
+  let count = 0, last = 0, minutes = 0;
+  for (const [time, delta] of events) {
+    if (count > 1) minutes += time - last;
+    count += delta;
+    last = time;
+  }
+  return minutes;
+}
+
+function demoData() {
+  const latest = dateMinutes(LAST_DATE) + DAY_START;
+  const coverage = {
+    phone: [latest - 22 * MINUTES_PER_DAY, latest + 942],
+    computer: [latest - 18 * MINUTES_PER_DAY + 310, latest + 885],
+    tablet: [latest - 9 * MINUTES_PER_DAY, latest + 805],
+  };
+  const templates = {
+    phone: [[64, 78, 'chat'], [180, 208, 'reader'], [295, 316, 'browser'], [485, 518, 'chat'],
+      [580, 628, 'video'], [695, 727, 'notes'], [843, 868, 'reader'], [913, 940, 'video']],
+    computer: [[288, 336, 'docs'], [350, 424, 'code'], [437, 466, 'browser'], [531, 606, 'docs'],
+      [630, 722, 'code'], [776, 836, 'docs'], [859, 904, 'browser']],
+    tablet: [[312, 338, 'reader'], [492, 537, 'reader'], [593, 621, 'video'], [718, 762, 'notes']],
+  };
+  const records = [];
+  for (let daysAgo = 0; daysAgo <= 22; daysAgo++) {
+    if (daysAgo === 3) continue;
+    const start = latest - daysAgo * MINUTES_PER_DAY;
+    for (const [device, intervals] of Object.entries(templates)) {
+      const offset = daysAgo % 4 * 9;
+      for (const [from, through, app] of intervals) {
+        records.push({ device, app, start: start + from + offset, end: start + through + offset });
+      }
+    }
+  }
+  records.push({ device: 'phone', app: 'reader',
+    start: latest - MINUTES_PER_DAY - 5, end: latest - MINUTES_PER_DAY + 7 });
+  return { coverage, records };
+}
+
+function readDay(day, devices, data) {
+  const start = androidApp ? snapshot.start : dateMinutes(day) + DAY_START;
+  const end = androidApp ? snapshot.end : start + MINUTES_PER_DAY;
+  const byDevice = new Map();
+  for (const device of devices) {
+    const range = data.coverage[device];
+    const covered = range && [Math.max(start, range[0]), Math.min(end, range[1])];
+    const available = covered && covered[0] < covered[1];
+    const records = available ? clip(data.records.filter(row => row.device === device), ...covered) : [];
+    byDevice.set(device, { covered: available ? covered : null, records });
+  }
+  return { start, end, byDevice, records: [...byDevice.values()].flatMap(entry => entry.records) };
+}
+function coverageName(range, day, device) {
+  if (!range) return '无同步覆盖';
+  if (snapshot?.devices[device]?.observed) return '仅有本机记录';
+  return range[0] === day.start && range[1] === day.end ? '完整覆盖' : '部分覆盖';
+}
+function appGroups(records) {
+  const groups = new Map();
+  for (const record of records) {
+    if (!groups.has(record.app)) groups.set(record.app, []);
+    groups.get(record.app).push(record);
+  }
+  return [...groups].map(([app, rows]) => ({ app, rows, minutes: duration(rows) }))
+    .sort((a, b) => b.minutes - a.minutes);
+}
+
+let data = androidApp ? { coverage: {}, records: [] } : demoData();
+let selectedHour = null;
+$('date').value = androidApp ? '' : LAST_DATE;
+if (androidApp) DEVICES = {};
+function fillDevices() {
+  const previous = $('device').value;
+  $('device').innerHTML = '<option value="all">全部设备 · 汇总</option>' +
+    Object.entries(DEVICES).map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
+  if (Object.prototype.hasOwnProperty.call(DEVICES, previous)) $('device').value = previous;
+}
+fillDevices();
+const localDate = new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', year: 'numeric', month: 'long',
+  day: 'numeric', weekday: 'long' });
+
+function showDetails(app, day) {
+  $('detailTitle').textContent = APPS[app.app];
+  $('detailSummary').textContent = span(app.minutes);
+  $('detailRows').innerHTML = [...app.rows].sort((a, b) => b.start - a.start).map(record =>
+    `<li class="record"><span>${dayTime(record.start, day.start)}–${dayTime(record.end, day.start)}</span>
+      <strong>${span(record.end - record.start)}</strong>
+      <span class="record-device">${esc(DEVICES[record.device])}</span></li>`
+  ).join('');
+  $('details').showModal();
+}
+
+function render() {
+  const date = $('date').value;
+  const device = $('device').value;
+  const aggregate = device === 'all';
+  $('totalTitle').textContent = aggregate ? '汇总用时' : DEVICES[device] + '用时';
+  $('dateLabel').textContent = date ? localDate.format(new Date(date + 'T00:00:00Z')) : '';
+  $('previous').disabled = $('next').disabled = !date;
+  $('chart').hidden = $('apps').hidden = $('devices').hidden = true;
+  $('breakdown').classList.remove('with-devices');
+  $('status').hidden = false;
+  $('total').textContent = '—';
+  $('coverage').textContent = $('timeRange').textContent = '';
+  $('syncError').hidden = !snapshot?.syncReadFailed;
+  if (androidApp && (!snapshot || snapshot.date !== date || snapshot.state !== 'ready')) {
+    $('status').textContent = snapshot?.state === 'error' && !pendingDate ? '读取用时失败，可以点击刷新重试。' : '正在读取用时…';
+    return;
+  }
+  if (!date) {
+    $('status').textContent = '请选择日期。';
+    return;
+  }
+
+  const ids = aggregate ? Object.keys(DEVICES) : [device];
+  const day = readDay(date, ids, data);
+  const covered = [...day.byDevice.values()].filter(entry => entry.covered);
+  const partial = [...day.byDevice].filter(([id, entry]) => coverageName(entry.covered, day, id) === '部分覆盖').length;
+  $('timeRange').textContent = clock(day.start) + '–' + dayTime(day.end, day.start);
+  $('coverage').textContent = aggregate ? `${covered.length}/${ids.length} 台有覆盖${partial ? ` · ${partial} 台部分覆盖` : ''}`
+    : coverageName(day.byDevice.get(device).covered, day, device);
+  if (!covered.length) {
+    $('status').textContent = '所选日期没有同步覆盖。';
+    return;
+  }
+  $('total').textContent = span(duration(day.records));
+  $('chart').hidden = false;
+  $('status').hidden = day.records.length > 0;
+  $('status').textContent = '有同步覆盖，未记录到活动。';
+  const hourStart = selectedHour === null ? day.start : day.start + selectedHour * 60;
+  const hourEnd = selectedHour === null ? day.end : Math.min(day.end, hourStart + 60);
+  const visible = clip(day.records, hourStart, hourEnd);
+  $('hourSummary').textContent = selectedHour === null ? '' :
+    dayTime(hourStart, day.start) + '–' + dayTime(hourEnd, day.start) + ' · ' + span(duration(visible));
+  const hourCount = Math.ceil((day.end - day.start) / 60);
+  $('hours').style.setProperty('--hour-count', hourCount);
+  $('hours').style.setProperty('--hour-columns', Math.ceil(hourCount / 2));
+  $('hours').innerHTML = Array.from({ length: hourCount }, (_, i) => {
+    const start = day.start + i * 60, end = Math.min(day.end, start + 60);
+    const available = covered.some(({ covered: [from, through] }) => from < end && through > start);
+    const active = duration(clip(day.records, start, end));
+    return `<button type="button" class="hour${available ? '' : ' unavailable'}" data-hour="${i}"
+      ${available ? '' : 'disabled'} aria-pressed="${selectedHour === i}"
+      aria-label="${dayTime(start, day.start)}至${dayTime(end, day.start)}，${available ? span(active) : '无同步覆盖'}"
+      style="--used:${active / (end - start) * 100}%">
+      <span class="hour-track"><span class="hour-fill"></span></span><span class="axis-label">${i % 2 === 0 ? clock(start).slice(0, 2) : ''}</span>
+    </button>`;
+  }).join('');
+  const ranked = appGroups(visible);
+  $('apps').hidden = !day.records.length;
+  $('clearHour').hidden = selectedHour === null;
+  $('appEmpty').hidden = ranked.length > 0;
+  $('appsTitle').textContent = selectedHour === null ? '应用排行' : '该时段应用';
+  $('appList').innerHTML = ranked.map((app, i) =>
+    `<li><button type="button" class="app-row" data-index="${i}" style="--used:${app.minutes / ranked[0].minutes * 100}%">
+      <span class="app-top"><span class="app-name">${esc(APPS[app.app])}</span><span class="app-value">${span(app.minutes)} ›</span></span>
+      <span class="app-track" aria-hidden="true"><span></span></span></button></li>`
+  ).join('');
+  $('appList').querySelectorAll('button').forEach(button => {
+    button.onclick = () => showDetails(ranked[Number(button.dataset.index)], day);
+  });
+  if (aggregate) {
+    $('devices').hidden = false;
+    $('breakdown').classList.toggle('with-devices', !($('apps').hidden));
+    const overlap = simultaneous(day.byDevice);
+    $('overlap').hidden = !overlap;
+    $('overlap').textContent = '多设备同时活动 ' + span(overlap);
+    $('deviceList').innerHTML = [...day.byDevice].map(([id, info]) =>
+      `<li><div class="app-top"><strong>${esc(DEVICES[id])}</strong>
+      <span class="app-value">${info.covered ? span(duration(info.records)) : '—'}</span></div>
+      <p>${coverageName(info.covered, day, id)}</p></li>`
+    ).join('');
+  }
+}
+
+function selectDate() {
+  selectedHour = null;
+  if (androidApp && $('date').value) {
+    pendingDate = $('date').value;
+    location.href = '/today/date?date=' + encodeURIComponent(pendingDate);
+  }
+  render();
+}
+function changeDate(offset) {
+  $('date').value = dateKey(dateMinutes($('date').value) + offset * MINUTES_PER_DAY);
+  selectDate();
+}
+$('previous').onclick = () => changeDate(-1);
+$('next').onclick = () => changeDate(1);
+$('date').onchange = selectDate;
+$('device').onchange = () => {
+  selectedHour = null;
+  render();
+};
+$('hours').onclick = event => {
+  const button = event.target.closest('button[data-hour]');
+  if (!button || button.disabled) return;
+  const hour = Number(button.dataset.hour);
+  selectedHour = selectedHour === hour ? null : hour;
+  render();
+  $('hours').querySelector(`[data-hour="${hour}"]`).focus({ preventScroll: true });
+};
+$('clearHour').onclick = () => {
+  const previous = selectedHour;
+  selectedHour = null;
+  render();
+  $('hours').querySelector(`[data-hour="${previous}"]`).focus({ preventScroll: true });
+};
+if (androidApp) {
+  $('demo').hidden = true;
+  $('refresh').hidden = false;
+  $('refresh').onclick = () => { location.href = '/today/refresh'; };
+  $('permission').onclick = () => { location.href = '/today/permissions'; };
+  let request = 0;
+  window.TimeTrackerDetails = {
+    publishDayStart() {
+      try {
+        const value = localStorage.getItem('timetracker-dashboard-prototype-day-start-v1');
+        if (value) location.href = '/today/day-start?time=' + encodeURIComponent(value);
+      } catch {}
+    },
+    async refresh() {
+      const current = ++request;
+      try {
+        const read = async path => (await fetch(path, { cache: 'no-store' })).json();
+        const [next, plugins] = await Promise.all([read('/today/usage.json'), read('/today/plugins.json')]);
+        if (current !== request || (pendingDate && next.date !== pendingDate)) return;
+        if (next.state === 'ready') {
+          if (snapshot?.date !== next.date || snapshot?.start !== next.start) selectedHour = null;
+          snapshot = next;
+          pendingDate = null;
+          $('date').value = next.date;
+          DEVICES = Object.fromEntries(Object.entries(next.devices).map(([id, info]) => [id, info.name]));
+          APPS = next.apps;
+          data = { coverage: Object.fromEntries(Object.entries(next.devices).map(([id, info]) => [id, info.coverage])),
+            records: next.records };
+          nativeClock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: next.zone });
+          nativeDate = new Intl.DateTimeFormat('en-CA', { timeZone: next.zone });
+          fillDevices();
+          $('permission').hidden = !next.permission;
+        } else if (next.state === 'error') {
+          snapshot = next;
+          pendingDate = null;
+        }
+        $('plugins').hidden = !plugins.length;
+        $('pluginActions').replaceChildren(...plugins.map(plugin => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = plugin.title;
+          button.onclick = () => { location.href = '/today/plugin?id=' + encodeURIComponent(plugin.id); };
+          return button;
+        }));
+      } catch {
+        if (current !== request) return;
+        snapshot = { state: 'error' };
+        pendingDate = null;
+      }
+      render();
+    },
+    back() {
+      if ($('details').open) { $('details').close(); return true; }
+      if (selectedHour === null) return false;
+      $('clearHour').click();
+      return true;
+    },
+  };
+}
+render();
+</script>
+</body>
+</html>

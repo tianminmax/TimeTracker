@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usage_today">Today’s usage</string>
+    <string name="plugin_section">Plugins</string>
+    <string name="plugin_run_error">This plugin could not complete its action.</string>
+    <string name="usage_refresh">Refresh</string>
+    <string name="usage_open_settings">Open settings</string>
+    <string name="usage_loading">Reading usage history…</string>
+    <string name="usage_access_required">Turn on usage access in Android settings to update usage history.</string>
+    <string name="usage_empty">No app sessions have been recorded for today yet.</string>
+    <string name="usage_error">Couldn’t read usage history. Try refreshing.</string>
+    <string name="usage_app_count">Apps recorded: %1$d</string>
+    <string name="nav_today">Details</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_devices">Devices</string>
+    <string name="usage_local">This device</string>
+    <string name="usage_unavailable">—</string>
+    <string name="usage_apps">App usage</string>
+    <string name="usage_total_value">%1$d h %2$d min</string>
+    <string name="usage_updated">Updated %1$s</string>
+    <string name="usage_hour_value">%1$s, %2$d min</string>
+    <string name="devices_sync_status">Sync status</string>
+    <string name="devices_sync_now">Sync records</string>
+    <string name="devices_sync_running">Syncing records…</string>
+    <string name="devices_sync_initial">Sync status will appear here after a sync.</string>
+    <string name="devices_sync_result">Last attempt %1$s\n%2$s</string>
+    <string name="devices_cached">Cached devices</string>
+    <string name="devices_settings">WebDAV settings</string>
+    <string name="devices_cache_empty">No device records have been pulled yet.</string>
+    <string name="devices_cache_error">Couldn’t read the device cache.</string>
+    <string name="devices_cached_badge">Cached</string>
+    <string name="devices_coverage">Cached coverage\n%1$s — %2$s</string>
+    <plurals name="devices_cache_count">
+        <item quantity="one">%d device</item>
+        <item quantity="other">%d devices</item>
+    </plurals></resources>
